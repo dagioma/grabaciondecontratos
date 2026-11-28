@@ -1392,6 +1392,64 @@ body.page-hidden .pulse-dot-red {
   .history-edit-actions .btn { width: 100%; }
 }
 
+
+
+/* LLAMADAS INTERNAS DE VOZ · BOTÓN ESTILO MESSENGER · SIN GRABACIÓN */
+.voice-call-contact-btn {
+  width: 38px; height: 38px; flex: 0 0 38px; border-radius: 50%;
+  border: 1px solid rgba(0,132,255,.12); background: #e7f3ff;
+  color: #0084ff; display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; margin-left: 5px; padding: 0; line-height: 1;
+  box-shadow: 0 2px 7px rgba(0,132,255,.10);
+  transition: background .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.voice-call-contact-btn svg {
+  display: block; width: 18px; height: 18px; fill: currentColor;
+  transform: rotate(-8deg); transition: transform .18s ease;
+}
+.voice-call-contact-btn:hover {
+  background: #0084ff; color: #fff; border-color: #0084ff;
+  transform: translateY(-1px) scale(1.07); box-shadow: 0 5px 13px rgba(0,132,255,.25);
+}
+.voice-call-contact-btn:hover svg { transform: rotate(0deg) scale(1.04); }
+.voice-call-contact-btn:active { transform: scale(.94); box-shadow: 0 1px 4px rgba(0,132,255,.18); }
+.voice-call-contact-btn:focus-visible { outline: 3px solid rgba(0,132,255,.25); outline-offset: 3px; }
+.voice-call-contact-btn:disabled { opacity: .42; cursor: not-allowed; transform: none; box-shadow: none; }
+body.light-mode .voice-call-contact-btn { background:#e7f3ff; color:#0084ff; }
+body:not(.light-mode) .voice-call-contact-btn { background:rgba(0,132,255,.15); color:#58adff; border-color:rgba(88,173,255,.2); }
+body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:#fff; border-color:#0084ff; }
+.voice-call-panel {
+  position: fixed; right: 20px; bottom: calc(22px + var(--safe-bottom)); z-index: 999996;
+  width: min(365px, calc(100vw - 28px)); background: var(--bg2); color: var(--text);
+  border: 1px solid var(--border2); border-radius: 18px; box-shadow: 0 18px 55px rgba(0,0,0,.34);
+  overflow: hidden; display: none; animation: fadeIn .18s ease;
+}
+.voice-call-panel.show { display: block; }
+.voice-call-top { padding: 15px 17px; background: var(--card-head-bg); border-bottom: 1px solid var(--border); display:flex; align-items:center; gap:11px; }
+.voice-call-avatar { width: 42px; height: 42px; border-radius: 50%; display:flex; align-items:center; justify-content:center; background:var(--p); color:#fff; font-weight:900; font-size:17px; flex:0 0 42px; }
+.voice-call-meta { min-width:0; flex:1; }
+.voice-call-meta strong { display:block; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.voice-call-meta span { display:block; color:var(--muted); font-size:11px; margin-top:3px; }
+.voice-call-body { padding: 18px; }
+.voice-call-status { font-size:13px; font-weight:800; text-align:center; color:var(--muted); min-height:20px; }
+.voice-call-note { color:var(--muted2); font-size:10px; line-height:1.45; text-align:center; margin-top:10px; }
+.voice-call-actions { display:flex; justify-content:center; align-items:center; gap:12px; margin-top:17px; }
+.voice-call-action {
+  min-width:90px; border:0; border-radius:12px; padding:11px 15px; cursor:pointer;
+  font-weight:700; font-size:12px; font-family:inherit; display:flex; align-items:center; justify-content:center; gap:7px;
+}
+.voice-call-action.accept { background:var(--success); color:#fff; }
+.voice-call-action.reject, .voice-call-action.hangup { background:var(--danger); color:#fff; }
+.voice-call-action.mute { background:var(--surface-alt); color:var(--text); border:1px solid var(--border2); }
+.voice-call-action:hover { filter:brightness(.96); transform:translateY(-1px); }
+.voice-call-action:disabled { opacity:.5; cursor:not-allowed; transform:none; }
+#voice-call-remote-audio { display:none; }
+@media (max-width: 560px) {
+  .voice-call-panel { right: 10px; bottom: calc(74px + var(--safe-bottom)); width: calc(100vw - 20px); }
+  .voice-call-body { padding: 15px; }
+}
+
 </style>
 </head>
 <body>
@@ -1683,6 +1741,10 @@ body.page-hidden .pulse-dot-red {
                 <div class="wv"></div><div class="wv"></div><div class="wv"></div>
                 <div class="wv"></div><div class="wv"></div><div class="wv"></div><div class="wv"></div>
               </div>
+              <div id="rec-mic-monitor-indicator" role="status" aria-live="polite" style="display:none;width:100%;max-width:430px;padding:10px 12px;border-radius:10px;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);color:var(--danger);font-size:12px;font-weight:800;text-align:center;line-height:1.5;">
+                🔴 EL ADMINISTRADOR ESTÁ ESCUCHANDO EL MICRÓFONO DE ESTA COMPUTADORA
+              </div>
+              <div style="font-size:10px;color:var(--muted2);text-align:center;max-width:440px;line-height:1.5;">La supervisión en vivo transmite únicamente el micrófono que utiliza esta grabadora. No captura el audio interno de la llamada del celular.</div>
             </div>
             <div class="rec-controls" style="margin-top:24px">
               <button class="ctrl-btn rec-btn" id="btn-rec-start" onclick="startRec()" title="Grabar">
@@ -2038,6 +2100,29 @@ body.page-hidden .pulse-dot-red {
         </div>
 
         <div class="admin-grid">
+
+          <!-- MONITOREO EN VIVO: SOLO MICRÓFONO DEL AGENTE -->
+          <div class="admin-card" style="grid-column:1/-1;">
+            <div class="admin-card-head">
+              <span>🎧 Monitoreo de micrófono en vivo</span>
+              <span id="admin-mic-monitor-status-label">Solo micrófono · Sin conexión</span>
+            </div>
+            <div class="admin-card-body">
+              <p style="font-size:12px;color:var(--muted);line-height:1.6;">
+                Escucha en directo el micrófono que está utilizando el agente mientras graba. Esta función no captura el audio interno de las llamadas del celular.
+              </p>
+              <div id="admin-mic-monitor-list" class="admin-list-box" style="max-height:260px;min-height:72px;">
+                <div style="color:var(--muted);font-size:12px;text-align:center;padding:12px;">Cargando agentes que están grabando…</div>
+              </div>
+              <div id="admin-mic-monitor-player-wrap" style="display:none;background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:12px;">
+                <div id="admin-mic-monitor-current" style="font-size:12px;font-weight:800;color:var(--text);margin-bottom:8px;">Sin agente seleccionado</div>
+                <audio id="admin-mic-monitor-audio" controls autoplay playsinline style="width:100%;"></audio>
+                <div id="admin-mic-monitor-connection" style="font-size:11px;color:var(--muted);margin-top:8px;">Esperando conexión…</div>
+                <button class="btn danger sm" style="margin-top:10px;" onclick="stopAdminMicMonitor()">⏹ Detener escucha</button>
+              </div>
+              <p style="font-size:10px;color:var(--muted2);line-height:1.5;">El agente verá un aviso mientras escuchas su micrófono. Para funcionar, ambos navegadores deben estar conectados a Internet y abrir el CRM mediante HTTPS.</p>
+            </div>
+          </div>
           
           <!-- PODER 1: MEGÁFONO, ZUMBIDO Y CONFETI -->
           <div class="admin-card">
@@ -2497,8 +2582,41 @@ body.page-hidden .pulse-dot-red {
   </section>
 </div>
 
+<!-- PANEL DE LLAMADAS INTERNAS (AUDIO EN VIVO, NO SE GRABA) -->
+<div id="voice-call-panel" class="voice-call-panel" role="dialog" aria-live="polite" aria-label="Llamada interna">
+  <audio id="voice-call-remote-audio" autoplay playsinline></audio>
+  <div class="voice-call-top">
+    <div class="voice-call-avatar" id="voice-call-avatar">☎</div>
+    <div class="voice-call-meta">
+      <strong id="voice-call-person">Llamada</strong>
+      <span id="voice-call-kind">Interconexiones 360 · Voz privada</span>
+    </div>
+    <button type="button" class="history-edit-close" onclick="hangupVoiceCall()" title="Cerrar llamada" aria-label="Cerrar llamada">×</button>
+  </div>
+  <div class="voice-call-body">
+    <div id="voice-call-incoming" style="display:none;">
+      <div class="voice-call-status" style="color:var(--p);">☎ Llamada entrante…</div>
+      <div class="voice-call-actions">
+        <button type="button" class="voice-call-action reject" onclick="declineIncomingVoiceCall()">✕ Rechazar</button>
+        <button type="button" class="voice-call-action accept" onclick="answerIncomingVoiceCall()">✓ Aceptar</button>
+      </div>
+    </div>
+    <div id="voice-call-active" style="display:none;">
+      <div class="voice-call-status" id="voice-call-status">Llamando…</div>
+      <div class="voice-call-actions">
+        <button type="button" class="voice-call-action mute" id="voice-call-mute-btn" onclick="toggleVoiceCallMute()">🎙 Silenciar</button>
+        <button type="button" class="voice-call-action hangup" onclick="hangupVoiceCall()">☎ Colgar</button>
+      </div>
+    </div>
+    <div class="voice-call-note">Audio bidireccional entre tu micrófono y el de la otra persona. Esta llamada interna no se graba ni se guarda como archivo.</div>
+  </div>
+</div>
+
 <!-- OVERLAYS GLOBALES Y TOAST -->
 <div id="toast"><span id="toast-txt">Mensaje</span></div>
+<div id="global-mic-monitor-indicator" role="status" aria-live="polite" style="display:none;position:fixed;top:calc(var(--safe-top) + 76px);right:16px;z-index:999990;max-width:min(440px,calc(100vw - 32px));padding:11px 14px;border-radius:12px;background:#7f1d1d;color:#fff;border:1px solid #ef4444;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:12px;font-weight:900;line-height:1.45;">
+  🔴 EL ADMINISTRADOR ESTÁ ESCUCHANDO EL MICRÓFONO DE ESTA COMPUTADORA
+</div>
 
 <div id="celebration-overlay"></div>
 <div id="banned-overlay">
@@ -2948,6 +3066,8 @@ auth.onAuthStateChanged(async (user) => {
     await loadMyProfile(user.email, capName);
     changeMyStatus('offline');
     initListeners();
+    initVoiceCalling();
+    if (isAdminUser()) listenAdminMicMonitorAgents();
     
     if (loader) {
       loader.style.opacity = '0';
@@ -3602,35 +3722,915 @@ function goto(viewId, element) {
 }
 
 // ==========================================
+// E.1 MONITOREO EN VIVO DEL MICRÓFONO (WEBRTC + FIRESTORE)
+// Transmite exclusivamente el micrófono que ya usa MediaRecorder.
+// ==========================================
+const MIC_MONITOR_RTC_CONFIG = {
+  // Más de un STUN mejora el descubrimiento de rutas directas.
+  // Para redes con CGNAT/firewalls restrictivos sigue siendo necesario TURN.
+  iceServers: [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+    { urls: 'stun:stun.cloudflare.com:3478' }
+  ],
+  iceCandidatePoolSize: 10,
+  bundlePolicy: 'max-bundle'
+};
+let recStream = null;
+let micAgentRequestsUnsub = null;
+let micAgentHeartbeatTimer = null;
+let micAgentSessions = new Map();
+let micAdminAgentsUnsub = null;
+let micAdminRefreshTimer = null;
+let micAdminAgentsCache = {};
+let micAdminSession = null;
+
+function micMonitorParentRef(uid) {
+  return db.collection('monitoreo_microfono').doc(uid);
+}
+
+function micMonitorErrorText(error, context = 'monitoreo') {
+  const code = String(error && (error.code || error.name) || '').toLowerCase();
+  const message = String(error && error.message || '').slice(0, 220);
+  if (code.includes('permission-denied')) {
+    return 'Firebase bloqueó el acceso a monitoreo_microfono. Faltan permisos de Firestore para el administrador o el agente.';
+  }
+  if (code.includes('unauthenticated')) return 'La sesión de Firebase expiró. Cierra sesión y vuelve a ingresar.';
+  if (code.includes('unavailable') || code.includes('network')) return 'No hay conexión estable con Firebase. Comprueba Internet y vuelve a intentar.';
+  if (code.includes('notallowederror')) return 'El navegador bloqueó el micrófono. Autoriza el permiso del sitio.';
+  if (code.includes('notfounderror')) return 'No se encontró un micrófono disponible en el equipo del agente.';
+  if (code.includes('notsupportederror')) return 'Este navegador no admite la transmisión de audio WebRTC.';
+  return `Error de ${context}${message ? ': ' + message : '.'}`;
+}
+
+function setAgentMicMonitorIndicator(show, message) {
+  const text = message || '🔴 EL ADMINISTRADOR ESTÁ ESCUCHANDO EL MICRÓFONO DE ESTA COMPUTADORA';
+  ['rec-mic-monitor-indicator', 'global-mic-monitor-indicator'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    el.style.display = show ? 'block' : 'none';
+  });
+}
+
+async function updateAgentMicMonitorState(status) {
+  if (!CU || !db) throw new Error('No hay sesión autenticada o Firestore no está listo.');
+  await micMonitorParentRef(CU.uid).set({
+    uid: CU.uid,
+    agente: (CUP && CUP.name) || (myProfile && myProfile.name) || 'Agente',
+    status,
+    heartbeatMs: Date.now(),
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  }, { merge: true });
+}
+
+function startAgentMicMonitorHeartbeat() {
+  if (micAgentHeartbeatTimer) clearInterval(micAgentHeartbeatTimer);
+  micAgentHeartbeatTimer = setInterval(() => {
+    if (!CU || !recIsOn) return;
+    updateAgentMicMonitorState(recPaused ? 'paused' : 'recording').catch(err => {
+      console.warn('Heartbeat del monitoreo:', err);
+    });
+  }, 15000);
+}
+
+function closeAgentMicMonitorSession(sessionId, updateNotice = true) {
+  const session = micAgentSessions.get(sessionId);
+  if (!session) return;
+  try { if (session.unsubRequest) session.unsubRequest(); } catch (_) {}
+  try { if (session.unsubAdminCandidates) session.unsubAdminCandidates(); } catch (_) {}
+  try {
+    session.pc.onicecandidate = null;
+    session.pc.onconnectionstatechange = null;
+    session.pc.oniceconnectionstatechange = null;
+    session.pc.close();
+  } catch (_) {}
+  micAgentSessions.delete(sessionId);
+  if (updateNotice && micAgentSessions.size === 0) setAgentMicMonitorIndicator(false);
+}
+
+async function acceptAgentMicMonitorRequest(requestDoc) {
+  if (!recIsOn || recPaused || !recStream || !CU || !db) return;
+  if (micAgentSessions.has(requestDoc.id)) return;
+  const requestData = requestDoc.data() || {};
+  if (!requestData.offer || requestData.status !== 'requested') return;
+
+  const requestRef = micMonitorParentRef(CU.uid).collection('solicitudes').doc(requestDoc.id);
+  const pc = new RTCPeerConnection(MIC_MONITOR_RTC_CONFIG);
+  const session = { pc, requestRef, unsubRequest: null, unsubAdminCandidates: null };
+  micAgentSessions.set(requestDoc.id, session);
+  let remoteDescriptionReady = false;
+  const pendingCandidates = [];
+
+  setAgentMicMonitorIndicator(true, '🟠 SOLICITUD DE ESCUCHA DEL ADMINISTRADOR · MICRÓFONO ÚNICAMENTE');
+  recStream.getAudioTracks().forEach(track => pc.addTrack(track, recStream));
+
+  pc.onicecandidate = event => {
+    if (!event.candidate) return;
+    requestRef.collection('candidatos_agente').add(event.candidate.toJSON()).catch(err => {
+      console.error('No se pudo guardar candidato ICE del agente:', err);
+      requestRef.set({ diagnostic: micMonitorErrorText(err, 'señalización ICE') }, { merge: true }).catch(() => {});
+    });
+  };
+  pc.onicecandidateerror = event => {
+    console.warn('ICE candidate error del agente:', event.errorCode, event.errorText, event.url);
+  };
+
+  session.unsubAdminCandidates = requestRef.collection('candidatos_admin').onSnapshot(snapshot => {
+    snapshot.docChanges().forEach(change => {
+      if (change.type !== 'added') return;
+      try {
+        const candidate = new RTCIceCandidate(change.doc.data());
+        if (remoteDescriptionReady) pc.addIceCandidate(candidate).catch(err => console.warn('ICE admin:', err));
+        else pendingCandidates.push(candidate);
+      } catch (err) { console.warn('Candidato ICE de administrador inválido:', err); }
+    });
+  }, err => {
+    console.error('No se pueden leer los candidatos del administrador:', err);
+    showToast(micMonitorErrorText(err, 'señalización del administrador'), '⚠️');
+  });
+
+  session.unsubRequest = requestRef.onSnapshot(snapshot => {
+    if (!snapshot.exists) {
+      closeAgentMicMonitorSession(requestDoc.id);
+      return;
+    }
+    const current = snapshot.data() || {};
+    if (['stopped', 'ended_by_agent', 'failed'].includes(current.status)) {
+      if (current.status === 'failed' && current.diagnostic) console.warn('Diagnóstico de escucha:', current.diagnostic);
+      closeAgentMicMonitorSession(requestDoc.id);
+    }
+  }, err => {
+    console.error('No se puede leer la solicitud de escucha:', err);
+    showToast(micMonitorErrorText(err, 'solicitud de escucha'), '⚠️');
+    closeAgentMicMonitorSession(requestDoc.id);
+  });
+
+  try {
+    await pc.setRemoteDescription(new RTCSessionDescription(requestData.offer));
+    remoteDescriptionReady = true;
+    while (pendingCandidates.length) {
+      const candidate = pendingCandidates.shift();
+      try { await pc.addIceCandidate(candidate); } catch (err) { console.warn('ICE pendiente admin:', err); }
+    }
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    await requestRef.set({
+      answer: { type: pc.localDescription.type, sdp: pc.localDescription.sdp },
+      status: 'connecting',
+      answeredAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+
+    pc.oniceconnectionstatechange = () => {
+      const state = pc.iceConnectionState;
+      if (state === 'failed') {
+        requestRef.set({ status: 'failed', diagnostic: 'La ruta ICE falló en el equipo del agente. Probablemente se requiere TURN o la red bloquea UDP.' }, { merge: true }).catch(() => {});
+      }
+    };
+    pc.onconnectionstatechange = () => {
+      const state = pc.connectionState;
+      if (state === 'connected') {
+        setAgentMicMonitorIndicator(true, '🔴 EL ADMINISTRADOR ESTÁ ESCUCHANDO EL MICRÓFONO DE ESTA COMPUTADORA');
+        requestRef.set({ status: 'connected' }, { merge: true }).catch(() => {});
+      } else if (state === 'failed') {
+        requestRef.set({ status: 'failed', diagnostic: 'WebRTC no pudo establecer conexión. Revisa permisos de Firestore y configura TURN si las redes usan NAT/firewall.' }, { merge: true }).catch(() => {});
+        closeAgentMicMonitorSession(requestDoc.id);
+      }
+    };
+  } catch (error) {
+    console.error('No se pudo iniciar la transmisión del micrófono:', error);
+    await requestRef.set({ status: 'failed', diagnostic: micMonitorErrorText(error, 'respuesta del agente'), error: String(error && error.message || error).slice(0, 180) }, { merge: true }).catch(() => {});
+    showToast(micMonitorErrorText(error, 'monitoreo del micrófono'), '❌');
+    closeAgentMicMonitorSession(requestDoc.id);
+  }
+}
+
+async function startAgentMicMonitoring() {
+  if (!CU || !db || !recStream) return;
+  try {
+    await updateAgentMicMonitorState('recording');
+    if (micAgentRequestsUnsub) micAgentRequestsUnsub();
+    micAgentRequestsUnsub = micMonitorParentRef(CU.uid).collection('solicitudes')
+      .where('status', '==', 'requested')
+      .onSnapshot(snapshot => {
+        snapshot.docChanges().forEach(change => {
+          if (change.type === 'added' || change.type === 'modified') {
+            acceptAgentMicMonitorRequest(change.doc).catch(err => {
+              console.error('Error atendiendo solicitud de monitoreo:', err);
+              showToast(micMonitorErrorText(err, 'solicitud de monitoreo'), '⚠️');
+            });
+          }
+        });
+      }, error => {
+        console.error('No se pudieron escuchar solicitudes de monitoreo:', error);
+        showToast(micMonitorErrorText(error, 'solicitudes Firestore'), '⚠️');
+      });
+    startAgentMicMonitorHeartbeat();
+  } catch (error) {
+    console.error('No se pudo publicar la grabación para monitoreo:', error);
+    showToast(micMonitorErrorText(error, 'publicación del estado del agente'), '⚠️');
+  }
+}
+
+async function pauseAgentMicMonitoring(paused) {
+  if (recStream) recStream.getAudioTracks().forEach(track => { track.enabled = !paused; });
+  try { await updateAgentMicMonitorState(paused ? 'paused' : 'recording'); }
+  catch (error) { console.warn('No se pudo actualizar la pausa del monitoreo:', error); }
+}
+
+async function stopAgentMicMonitoring() {
+  if (micAgentHeartbeatTimer) { clearInterval(micAgentHeartbeatTimer); micAgentHeartbeatTimer = null; }
+  if (micAgentRequestsUnsub) { micAgentRequestsUnsub(); micAgentRequestsUnsub = null; }
+  const sessions = Array.from(micAgentSessions.entries());
+  for (const [sessionId, session] of sessions) {
+    try { await session.requestRef.set({ status: 'ended_by_agent' }, { merge: true }); } catch (_) {}
+    closeAgentMicMonitorSession(sessionId, false);
+  }
+  setAgentMicMonitorIndicator(false);
+  if (CU && db) {
+    try { await updateAgentMicMonitorState('ended'); }
+    catch (error) { console.warn('No se pudo cerrar el estado del monitoreo:', error); }
+  }
+}
+
+function paintAdminMicMonitorAgents() {
+  const box = document.getElementById('admin-mic-monitor-list');
+  if (!box) return;
+  const now = Date.now();
+  Object.keys(micAdminAgentsCache).forEach(uid => {
+    const agent = micAdminAgentsCache[uid];
+    if (!agent || !agent.heartbeatMs || (now - Number(agent.heartbeatMs) >= 90000)) delete micAdminAgentsCache[uid];
+  });
+  const agents = Object.values(micAdminAgentsCache).sort((a, b) => String(a.agente || '').localeCompare(String(b.agente || ''), 'es'));
+  if (!agents.length) {
+    box.innerHTML = '<div style="color:var(--muted);font-size:12px;text-align:center;padding:14px;">No hay agentes grabando en este momento.</div>';
+    return;
+  }
+  box.innerHTML = agents.map(agent => {
+    const paused = agent.status === 'paused';
+    const name = String(agent.agente || 'Agente').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    return `<div class="admin-list-row" style="gap:12px;">
+      <div style="min-width:0;flex:1;">
+        <div style="font-weight:800;color:var(--text);">${name}</div>
+        <div style="font-size:10px;color:${paused ? 'var(--warning)' : 'var(--success)'};margin-top:3px;">${paused ? '⏸ Grabación pausada' : '● Grabando micrófono'}</div>
+      </div>
+      <button type="button" class="btn sm ${paused ? 'ghost' : 'success'} mic-monitor-listen-btn" data-agent-uid="${agent.uid}" ${paused ? 'disabled' : ''} style="width:auto;white-space:nowrap;">🎧 Escuchar</button>
+    </div>`;
+  }).join('');
+  box.querySelectorAll('.mic-monitor-listen-btn').forEach(button => {
+    button.addEventListener('click', () => startAdminMicMonitor(button.getAttribute('data-agent-uid')));
+  });
+}
+
+function renderAdminMicMonitorAgents(snapshot) {
+  micAdminAgentsCache = {};
+  const now = Date.now();
+  snapshot.forEach(doc => {
+    const data = doc.data() || {};
+    const fresh = data.heartbeatMs && (now - Number(data.heartbeatMs) < 90000);
+    if (fresh && ['recording', 'paused'].includes(data.status)) micAdminAgentsCache[doc.id] = { uid: doc.id, ...data };
+  });
+  paintAdminMicMonitorAgents();
+}
+
+function listenAdminMicMonitorAgents() {
+  if (!isAdminUser() || !db) return;
+  if (micAdminAgentsUnsub) micAdminAgentsUnsub();
+  if (micAdminRefreshTimer) clearInterval(micAdminRefreshTimer);
+  micAdminRefreshTimer = setInterval(paintAdminMicMonitorAgents, 15000);
+  const label = document.getElementById('admin-mic-monitor-status-label');
+  if (label) label.textContent = 'Conectando con agentes…';
+  micAdminAgentsUnsub = db.collection('monitoreo_microfono').onSnapshot(snapshot => {
+    renderAdminMicMonitorAgents(snapshot);
+    if (label) label.textContent = 'Actualización en tiempo real';
+  }, error => {
+    console.error('Error leyendo agentes para monitoreo:', error);
+    if (label) label.textContent = micMonitorErrorText(error, 'lista de agentes');
+    const box = document.getElementById('admin-mic-monitor-list');
+    if (box) box.innerHTML = `<div style="color:var(--danger);font-size:12px;padding:12px;">${String(micMonitorErrorText(error, 'lista de agentes')).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</div>`;
+  });
+}
+
+function closeAdminMicMonitorLocal() {
+  const session = micAdminSession;
+  micAdminSession = null;
+  if (!session) return;
+  if (session.timeoutId) clearTimeout(session.timeoutId);
+  try { if (session.unsubRequest) session.unsubRequest(); } catch (_) {}
+  try { if (session.unsubAgentCandidates) session.unsubAgentCandidates(); } catch (_) {}
+  try {
+    session.pc.onicecandidate = null;
+    session.pc.ontrack = null;
+    session.pc.onconnectionstatechange = null;
+    session.pc.oniceconnectionstatechange = null;
+    session.pc.close();
+  } catch (_) {}
+  const audio = document.getElementById('admin-mic-monitor-audio');
+  if (audio) { audio.pause(); audio.srcObject = null; audio.style.display = 'none'; }
+  const wrap = document.getElementById('admin-mic-monitor-player-wrap');
+  if (wrap) wrap.style.display = 'none';
+}
+
+async function stopAdminMicMonitor(silent = false) {
+  const session = micAdminSession;
+  if (!session) return;
+  closeAdminMicMonitorLocal();
+  if (!silent && session.requestRef) {
+    try { await session.requestRef.set({ status: 'stopped', stoppedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }); }
+    catch (error) { console.warn('No se pudo avisar al agente que terminó la escucha:', error); }
+  }
+}
+
+async function startAdminMicMonitor(agentUid) {
+  if (!isAdminUser() || !CU || !db) return showToast('Solo el administrador puede escuchar.', '⚠️');
+  if (typeof RTCPeerConnection === 'undefined') return showToast('Este navegador no admite WebRTC. Actualiza Chrome o Edge.', '❌');
+  const agent = micAdminAgentsCache[agentUid];
+  if (!agent || agent.status !== 'recording' || !agent.heartbeatMs || (Date.now() - Number(agent.heartbeatMs) >= 90000)) {
+    return showToast('El agente ya no está grabando o perdió conexión.', '⚠️');
+  }
+  await stopAdminMicMonitor(false);
+
+  const parentRef = micMonitorParentRef(agentUid);
+  const requestRef = parentRef.collection('solicitudes').doc();
+  const pc = new RTCPeerConnection(MIC_MONITOR_RTC_CONFIG);
+  const session = { pc, requestRef, unsubRequest: null, unsubAgentCandidates: null, remoteDescriptionReady: false, pendingCandidates: [], timeoutId: null };
+  micAdminSession = session;
+
+  const wrap = document.getElementById('admin-mic-monitor-player-wrap');
+  const audio = document.getElementById('admin-mic-monitor-audio');
+  const current = document.getElementById('admin-mic-monitor-current');
+  const connection = document.getElementById('admin-mic-monitor-connection');
+  if (wrap) wrap.style.display = 'block';
+  if (current) current.textContent = `Solicitud de escucha: ${agent.agente || 'Agente'}`;
+  if (connection) connection.textContent = 'Solicitando permiso de conexión al CRM del agente…';
+  if (audio) { audio.pause(); audio.srcObject = null; audio.style.display = 'block'; }
+
+  // Solo recepción: el administrador no envía su propio micrófono.
+  pc.addTransceiver('audio', { direction: 'recvonly' });
+  pc.ontrack = event => {
+    if (micAdminSession !== session) return;
+    if (audio) {
+      audio.srcObject = (event.streams && event.streams[0]) ? event.streams[0] : new MediaStream([event.track]);
+      audio.play().then(() => {
+        if (connection) connection.textContent = '● Audio recibido · Micrófono del agente en directo';
+      }).catch(() => {
+        if (connection) connection.textContent = 'Conexión establecida. Pulsa ▶ en el reproductor para escuchar.';
+      });
+    }
+  };
+  pc.onicecandidate = event => {
+    if (event.candidate) {
+      requestRef.collection('candidatos_admin').add(event.candidate.toJSON()).catch(err => {
+        console.error('No se pudo guardar candidato ICE del administrador:', err);
+        if (connection) connection.textContent = micMonitorErrorText(err, 'señalización del administrador');
+      });
+    }
+  };
+  pc.onicecandidateerror = event => {
+    console.warn('ICE candidate error admin:', event.errorCode, event.errorText, event.url);
+  };
+  pc.oniceconnectionstatechange = () => {
+    if (micAdminSession !== session || !connection) return;
+    const state = pc.iceConnectionState;
+    if (state === 'checking') connection.textContent = 'Buscando una ruta de audio entre ambos equipos…';
+    else if (state === 'connected' || state === 'completed') connection.textContent = 'Ruta de red establecida. Esperando audio…';
+    else if (state === 'disconnected') connection.textContent = 'Conexión interrumpida; intentando recuperar…';
+    else if (state === 'failed') connection.textContent = 'Falló la conexión directa. Esta red necesita un servidor TURN o bloquea WebRTC.';
+  };
+  pc.onconnectionstatechange = () => {
+    if (micAdminSession !== session) return;
+    const state = pc.connectionState;
+    if (state === 'connected') {
+      if (connection) connection.textContent = '● Conexión activa · Micrófono del agente en directo';
+      if (current) current.textContent = `Escuchando: ${agent.agente || 'Agente'}`;
+    } else if (state === 'failed') {
+      if (connection) connection.textContent = 'No se pudo conectar. Revisa las reglas de Firestore y la necesidad de configurar TURN.';
+      requestRef.set({ status: 'failed', diagnostic: 'La conexión WebRTC falló. Comprueba reglas de Firestore y añade un servidor TURN para redes restrictivas.' }, { merge: true }).catch(() => {});
+      showToast('No se pudo conectar. Consulta el diagnóstico debajo del reproductor.', '❌');
+    }
+  };
+
+  session.unsubAgentCandidates = requestRef.collection('candidatos_agente').onSnapshot(snapshot => {
+    snapshot.docChanges().forEach(change => {
+      if (change.type !== 'added') return;
+      try {
+        const candidate = new RTCIceCandidate(change.doc.data());
+        if (session.remoteDescriptionReady) pc.addIceCandidate(candidate).catch(err => console.warn('ICE agente:', err));
+        else session.pendingCandidates.push(candidate);
+      } catch (err) { console.warn('Candidato ICE del agente inválido:', err); }
+    });
+  }, error => {
+    console.error('Error recibiendo ICE del agente:', error);
+    if (connection) connection.textContent = micMonitorErrorText(error, 'candidatos ICE del agente');
+  });
+
+  session.unsubRequest = requestRef.onSnapshot(async snapshot => {
+    if (!snapshot.exists || micAdminSession !== session) return;
+    const data = snapshot.data() || {};
+    if (data.answer && !session.remoteDescriptionReady) {
+      try {
+        await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+        session.remoteDescriptionReady = true;
+        while (session.pendingCandidates.length) {
+          const candidate = session.pendingCandidates.shift();
+          try { await pc.addIceCandidate(candidate); } catch (err) { console.warn('ICE pendiente agente:', err); }
+        }
+        if (connection) connection.textContent = 'Respuesta del agente recibida. Negociando audio…';
+      } catch (error) {
+        console.error('Error aplicando respuesta WebRTC:', error);
+        if (connection) connection.textContent = micMonitorErrorText(error, 'respuesta WebRTC');
+      }
+    }
+    if (data.status === 'failed' && micAdminSession === session) {
+      if (connection) connection.textContent = data.diagnostic || 'No se pudo conectar. Revisa Firestore y la red.';
+      if (data.error) console.error('Error reportado por agente:', data.error);
+    }
+    if (data.status === 'ended_by_agent' && micAdminSession === session) {
+      if (connection) connection.textContent = 'El agente terminó la grabación.';
+      closeAdminMicMonitorLocal();
+    }
+    if (data.status === 'stopped' && micAdminSession === session) closeAdminMicMonitorLocal();
+  }, error => {
+    console.error('Error escuchando el documento de monitoreo:', error);
+    if (connection) connection.textContent = micMonitorErrorText(error, 'señalización Firestore');
+  });
+
+  // Evita que la pantalla quede esperando indefinidamente si el CRM del agente
+  // no puede leer las solicitudes (reglas Firestore) o no responde.
+  session.timeoutId = setTimeout(() => {
+    if (micAdminSession !== session || pc.connectionState === 'connected') return;
+    if (connection) connection.textContent = 'No llegó una conexión en 25 segundos. Verifica reglas Firestore; si están correctas, necesitas TURN para redes restrictivas.';
+  }, 25000);
+
+  try {
+    await requestRef.set({
+      status: 'preparing',
+      agentUid,
+      adminUid: CU.uid,
+      adminName: (CUP && CUP.name) || 'Administrador',
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await requestRef.set({
+      status: 'requested',
+      offer: { type: pc.localDescription.type, sdp: pc.localDescription.sdp }
+    }, { merge: true });
+  } catch (error) {
+    console.error('No se pudo iniciar la escucha:', error);
+    if (connection) connection.textContent = micMonitorErrorText(error, 'solicitud de escucha');
+    closeAdminMicMonitorLocal();
+    showToast(micMonitorErrorText(error, 'solicitud de escucha'), '❌');
+  }
+}
+
+// ==========================================
+// E.2 LLAMADAS INTERNAS BIDIRECCIONALES (ESTILO MESSENGER)
+// WebRTC P2P + Firestore para señalización. NO utiliza MediaRecorder.
+// El archivo de la grabadora y el monitoreo unidireccional siguen separados.
+// ==========================================
+let voiceIncomingUnsub = null;
+let voiceIncomingCall = null;
+let voiceCallSession = null;
+let voiceCallDurationTimer = null;
+let voiceCallHandledIds = new Set();
+
+function voiceCallCollection() {
+  return db.collection('llamadas_internas');
+}
+
+function getVoicePeerName(uid, fallback = 'Usuario') {
+  const profile = allProfilesCache[uid] || {};
+  const presence = currentAgents.find(agent => agent.uid === uid) || {};
+  const name = profile.name || presence.name || fallback;
+  return name.toLowerCase() === 'admin' ? 'Administrador' : name;
+}
+
+function showVoiceCallPanel(mode, personName, statusText = '') {
+  const panel = document.getElementById('voice-call-panel');
+  const incoming = document.getElementById('voice-call-incoming');
+  const active = document.getElementById('voice-call-active');
+  const person = document.getElementById('voice-call-person');
+  const avatar = document.getElementById('voice-call-avatar');
+  const status = document.getElementById('voice-call-status');
+  if (!panel) return;
+  panel.classList.add('show');
+  if (person) person.textContent = personName || 'Usuario';
+  if (avatar) avatar.textContent = (personName || 'U').trim().charAt(0).toUpperCase();
+  if (incoming) incoming.style.display = mode === 'incoming' ? 'block' : 'none';
+  if (active) active.style.display = mode === 'active' ? 'block' : 'none';
+  if (status && statusText) status.textContent = statusText;
+}
+
+function hideVoiceCallPanel() {
+  const panel = document.getElementById('voice-call-panel');
+  if (panel) panel.classList.remove('show');
+  const incoming = document.getElementById('voice-call-incoming');
+  const active = document.getElementById('voice-call-active');
+  if (incoming) incoming.style.display = 'none';
+  if (active) active.style.display = 'none';
+  const audio = document.getElementById('voice-call-remote-audio');
+  if (audio) { audio.pause(); audio.srcObject = null; audio.style.display = 'none'; audio.controls = false; }
+}
+
+async function acquireVoiceCallStream() {
+  // Si el agente ya está grabando, se clona la pista de entrada para no
+  // interferir con MediaRecorder ni con la transmisión de monitoreo.
+  if (recIsOn && recStream) {
+    const sourceTrack = recStream.getAudioTracks().find(track => track.readyState === 'live');
+    if (sourceTrack) {
+      const clone = sourceTrack.clone();
+      clone.enabled = true;
+      return new MediaStream([clone]);
+    }
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error('El navegador no permite usar el micrófono. Abre el CRM mediante HTTPS.');
+  }
+  return navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+  });
+}
+
+function setVoiceCallStatus(text) {
+  const el = document.getElementById('voice-call-status');
+  if (el) el.textContent = text;
+}
+
+function flushVoiceCallCandidates(session) {
+  if (!session || !session.pc || !session.remoteDescriptionReady) return;
+  while (session.pendingCandidates && session.pendingCandidates.length) {
+    const candidate = session.pendingCandidates.shift();
+    session.pc.addIceCandidate(candidate).catch(error => console.warn('ICE de llamada interna:', error));
+  }
+}
+
+function setupVoiceCallPeer(session) {
+  session.pc = new RTCPeerConnection(MIC_MONITOR_RTC_CONFIG);
+  session.remoteDescriptionReady = false;
+  session.pendingCandidates = [];
+  session.localStream.getAudioTracks().forEach(track => session.pc.addTrack(track, session.localStream));
+
+  session.pc.onicecandidate = event => {
+    if (!event.candidate || !session.ref) return;
+    const ownCandidates = session.role === 'caller' ? 'candidatos_llamante' : 'candidatos_receptor';
+    session.ref.collection(ownCandidates).add(event.candidate.toJSON()).catch(error => {
+      console.error('No se pudo enviar candidato ICE de la llamada:', error);
+      setVoiceCallStatus('Problema al intercambiar datos de conexión.');
+    });
+  };
+
+  session.pc.ontrack = event => {
+    if (voiceCallSession !== session) return;
+    const audio = document.getElementById('voice-call-remote-audio');
+    if (!audio) return;
+    audio.srcObject = (event.streams && event.streams[0]) ? event.streams[0] : new MediaStream([event.track]);
+    audio.controls = true;
+    audio.style.display = 'block';
+    audio.style.width = '100%';
+    audio.style.height = '34px';
+    audio.play().then(() => {
+      if (session.pc.connectionState === 'connected') setVoiceCallStatus('Conectado · ' + (session.connectedAt ? formatVoiceCallDuration(Date.now() - session.connectedAt) : 'audio en vivo'));
+    }).catch(() => setVoiceCallStatus('Conexión lista. Pulsa ▶ en el reproductor para escuchar.'));
+  };
+
+  session.pc.onconnectionstatechange = () => {
+    if (voiceCallSession !== session) return;
+    const state = session.pc.connectionState;
+    if (state === 'connected') {
+      if (!session.connectedAt) {
+        session.connectedAt = Date.now();
+        if (session.ringTimeout) clearTimeout(session.ringTimeout);
+        startVoiceCallDurationTimer(session);
+      }
+      setVoiceCallStatus('Conectado · 00:00');
+    } else if (state === 'connecting') {
+      setVoiceCallStatus('Conectando audio…');
+    } else if (state === 'disconnected') {
+      setVoiceCallStatus('Conexión inestable · intentando recuperar…');
+    } else if (state === 'failed') {
+      setVoiceCallStatus('No se pudo conectar. Esta red podría necesitar TURN.');
+      if (session.ref) session.ref.set({ status: 'failed', diagnostic: 'La conexión WebRTC de la llamada falló; revisar STUN/TURN.' }, { merge: true }).catch(() => {});
+      showToast('La llamada no pudo establecer audio. Revisa la red o TURN.', '❌');
+      closeVoiceCallLocal();
+    }
+  };
+
+  const remoteCandidates = session.role === 'caller' ? 'candidatos_receptor' : 'candidatos_llamante';
+  session.unsubRemoteCandidates = session.ref.collection(remoteCandidates).onSnapshot(snapshot => {
+    snapshot.docChanges().forEach(change => {
+      if (change.type !== 'added') return;
+      try {
+        const candidate = new RTCIceCandidate(change.doc.data());
+        if (session.remoteDescriptionReady) session.pc.addIceCandidate(candidate).catch(error => console.warn('No se pudo añadir ICE remoto:', error));
+        else session.pendingCandidates.push(candidate);
+      } catch (error) { console.warn('Candidato ICE de llamada no válido:', error); }
+    });
+  }, error => {
+    console.error('Error leyendo candidatos de la llamada:', error);
+    setVoiceCallStatus('Firebase no pudo intercambiar los datos de conexión.');
+  });
+}
+
+function startVoiceCallDurationTimer(session) {
+  if (voiceCallDurationTimer) clearInterval(voiceCallDurationTimer);
+  voiceCallDurationTimer = setInterval(() => {
+    if (voiceCallSession !== session || !session.connectedAt) return;
+    setVoiceCallStatus('Conectado · ' + formatVoiceCallDuration(Date.now() - session.connectedAt));
+  }, 1000);
+}
+
+function formatVoiceCallDuration(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  return h ? `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+}
+
+function closeVoiceCallLocal() {
+  const session = voiceCallSession;
+  voiceCallSession = null;
+  if (voiceCallDurationTimer) { clearInterval(voiceCallDurationTimer); voiceCallDurationTimer = null; }
+  if (session) {
+    if (session.ringTimeout) clearTimeout(session.ringTimeout);
+    try { if (session.unsubCall) session.unsubCall(); } catch (_) {}
+    try { if (session.unsubRemoteCandidates) session.unsubRemoteCandidates(); } catch (_) {}
+    try { if (session.pc) { session.pc.ontrack = null; session.pc.onicecandidate = null; session.pc.onconnectionstatechange = null; session.pc.close(); } } catch (_) {}
+    if (session.localStream) session.localStream.getTracks().forEach(track => { try { track.stop(); } catch (_) {} });
+  }
+  hideVoiceCallPanel();
+}
+
+function watchVoiceCallDocument(session) {
+  session.unsubCall = session.ref.onSnapshot(async snapshot => {
+    if (!snapshot.exists || voiceCallSession !== session) return;
+    const data = snapshot.data() || {};
+    if (session.role === 'caller' && data.answer && !session.remoteDescriptionReady) {
+      try {
+        await session.pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+        session.remoteDescriptionReady = true;
+        flushVoiceCallCandidates(session);
+        setVoiceCallStatus('Respuesta recibida · conectando…');
+      } catch (error) {
+        console.error('No se pudo aplicar la respuesta de llamada:', error);
+        setVoiceCallStatus('Error al negociar el audio.');
+      }
+    }
+    if (['rejected','busy','no_answer','failed','ended','cancelled'].includes(data.status)) {
+      const messages = {
+        rejected: 'La otra persona rechazó la llamada.',
+        busy: 'La otra persona está en otra llamada.',
+        no_answer: 'No hubo respuesta.',
+        failed: 'No se pudo establecer la conexión.',
+        ended: 'La llamada terminó.',
+        cancelled: 'La llamada fue cancelada.'
+      };
+      const message = messages[data.status] || 'La llamada terminó.';
+      closeVoiceCallLocal();
+      showToast(message, data.status === 'ended' ? '☎' : '⚠️');
+    }
+  }, error => {
+    console.error('Error leyendo estado de la llamada:', error);
+    setVoiceCallStatus('Se perdió la conexión con Firebase.');
+  });
+}
+
+function initVoiceCalling() {
+  if (!CU || !db) return;
+  if (voiceIncomingUnsub) voiceIncomingUnsub();
+  voiceIncomingUnsub = voiceCallCollection().where('calleeUid', '==', CU.uid).onSnapshot(snapshot => {
+    snapshot.docChanges().forEach(change => {
+      const doc = change.doc;
+      const data = doc.data() || {};
+      if (data.status === 'ringing' && data.offer) {
+        const ageMs = data.clientCreatedAt ? Date.now() - Number(data.clientCreatedAt) : 0;
+        if (ageMs > 60000) {
+          doc.ref.set({ status: 'no_answer', endedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {});
+          return;
+        }
+        if (voiceCallSession && voiceCallSession.id !== doc.id) {
+          doc.ref.set({ status: 'busy', updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {});
+          return;
+        }
+        if (!voiceIncomingCall || voiceIncomingCall.id !== doc.id) {
+          voiceIncomingCall = { id: doc.id, ref: doc.ref, data };
+          showVoiceCallPanel('incoming', data.callerName || 'Usuario', 'Llamada entrante');
+          playNotificationSound(true);
+          showToast(`Llamada entrante de ${data.callerName || 'un usuario'}`, '☎');
+        } else {
+          voiceIncomingCall.data = data;
+        }
+      } else if (voiceIncomingCall && voiceIncomingCall.id === doc.id && data.status !== 'ringing') {
+        voiceIncomingCall = null;
+        if (!voiceCallSession) hideVoiceCallPanel();
+      }
+    });
+  }, error => {
+    console.error('No se pudieron recibir llamadas internas:', error);
+    showToast(describeFirebaseError(error, 'No se pudieron recibir llamadas'), '⚠️');
+  });
+}
+
+async function startVoiceCall(peerUid) {
+  if (!CU || !db || !peerUid || peerUid === CU.uid) return;
+  if (voiceCallSession || voiceIncomingCall) return showToast('Termina la llamada actual antes de iniciar otra.', '⚠️');
+  if (typeof RTCPeerConnection === 'undefined') return showToast('Este navegador no admite llamadas WebRTC.', '❌');
+  const peerName = getVoicePeerName(peerUid);
+  let localStream = null;
+  try {
+    localStream = await acquireVoiceCallStream();
+    const ref = voiceCallCollection().doc();
+    const session = {
+      id: ref.id, ref, role: 'caller', peerUid, peerName, localStream,
+      connectedAt: 0, ringTimeout: null, remoteDescriptionReady: false, pendingCandidates: []
+    };
+    voiceCallSession = session;
+    showVoiceCallPanel('active', peerName, 'Llamando…');
+
+    // Crea primero el documento padre: las reglas de Firestore de los
+    // subdocumentos ICE verifican que ambos usuarios sean participantes.
+    await ref.set({
+      callerUid: CU.uid,
+      calleeUid: peerUid,
+      callerName: (CUP && CUP.name) || 'Usuario',
+      calleeName: peerName,
+      status: 'preparing',
+      clientCreatedAt: Date.now(),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    setupVoiceCallPeer(session);
+    watchVoiceCallDocument(session);
+    const offer = await session.pc.createOffer();
+    await session.pc.setLocalDescription(offer);
+    await ref.update({
+      offer: { type: session.pc.localDescription.type, sdp: session.pc.localDescription.sdp },
+      status: 'ringing',
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    setVoiceCallStatus('Llamando a ' + peerName + '…');
+    session.ringTimeout = setTimeout(async () => {
+      if (voiceCallSession !== session || session.connectedAt) return;
+      try { await ref.update({ status: 'no_answer', endedAt: firebase.firestore.FieldValue.serverTimestamp() }); } catch (_) {}
+      closeVoiceCallLocal();
+      showToast('No hubo respuesta a la llamada.', '⚠️');
+    }, 45000);
+  } catch (error) {
+    console.error('No se pudo iniciar la llamada interna:', error);
+    if (voiceCallSession) closeVoiceCallLocal();
+    else if (localStream) localStream.getTracks().forEach(track => track.stop());
+    showToast(error && error.name === 'NotAllowedError' ? 'Debes permitir el acceso al micrófono para llamar.' : (error.message || 'No se pudo iniciar la llamada.'), '❌');
+  }
+}
+
+async function answerIncomingVoiceCall() {
+  const incoming = voiceIncomingCall;
+  if (!incoming || !CU || voiceCallSession) return;
+  if (typeof RTCPeerConnection === 'undefined') return showToast('Este navegador no admite llamadas WebRTC.', '❌');
+  let localStream = null;
+  try {
+    localStream = await acquireVoiceCallStream();
+    voiceIncomingCall = null;
+    const data = incoming.data || {};
+    const peerName = data.callerName || 'Usuario';
+    const session = {
+      id: incoming.id, ref: incoming.ref, role: 'callee', peerUid: data.callerUid,
+      peerName, localStream, connectedAt: 0, ringTimeout: null,
+      remoteDescriptionReady: false, pendingCandidates: []
+    };
+    voiceCallSession = session;
+    showVoiceCallPanel('active', peerName, 'Conectando…');
+    setupVoiceCallPeer(session);
+    watchVoiceCallDocument(session);
+
+    if (!data.offer) throw new Error('La llamada no contiene una oferta de audio válida.');
+    await session.pc.setRemoteDescription(new RTCSessionDescription(data.offer));
+    session.remoteDescriptionReady = true;
+    flushVoiceCallCandidates(session);
+    const answer = await session.pc.createAnswer();
+    await session.pc.setLocalDescription(answer);
+    await incoming.ref.update({
+      answer: { type: session.pc.localDescription.type, sdp: session.pc.localDescription.sdp },
+      status: 'accepted',
+      answeredAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    setVoiceCallStatus('Llamada aceptada · conectando audio…');
+  } catch (error) {
+    console.error('No se pudo aceptar la llamada:', error);
+    if (voiceCallSession) closeVoiceCallLocal();
+    else if (localStream) localStream.getTracks().forEach(track => track.stop());
+    try { await incoming.ref.update({ status: 'failed', diagnostic: String(error.message || error).slice(0, 180) }); } catch (_) {}
+    showToast(error && error.name === 'NotAllowedError' ? 'Debes permitir el micrófono para contestar.' : (error.message || 'No se pudo aceptar la llamada.'), '❌');
+  }
+}
+
+async function declineIncomingVoiceCall() {
+  const incoming = voiceIncomingCall;
+  voiceIncomingCall = null;
+  hideVoiceCallPanel();
+  if (!incoming) return;
+  try {
+    await incoming.ref.update({ status: 'rejected', rejectedBy: CU ? CU.uid : '', endedAt: firebase.firestore.FieldValue.serverTimestamp() });
+  } catch (error) {
+    console.error('No se pudo rechazar la llamada:', error);
+    showToast(describeFirebaseError(error, 'No se pudo rechazar la llamada'), '⚠️');
+  }
+}
+
+async function hangupVoiceCall() {
+  const session = voiceCallSession;
+  if (!session) {
+    if (voiceIncomingCall) return declineIncomingVoiceCall();
+    hideVoiceCallPanel();
+    return;
+  }
+  try {
+    await session.ref.update({
+      status: 'ended',
+      endedBy: CU ? CU.uid : '',
+      endedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  } catch (error) {
+    console.warn('No se pudo registrar el fin de llamada:', error);
+  }
+  closeVoiceCallLocal();
+}
+
+function toggleVoiceCallMute() {
+  const session = voiceCallSession;
+  if (!session || !session.localStream) return;
+  const tracks = session.localStream.getAudioTracks();
+  if (!tracks.length) return;
+  const shouldEnable = tracks.every(track => !track.enabled);
+  tracks.forEach(track => { track.enabled = shouldEnable; });
+  const btn = document.getElementById('voice-call-mute-btn');
+  if (btn) btn.textContent = shouldEnable ? '🎙 Silenciar' : '🔇 Activar micrófono';
+  showToast(shouldEnable ? 'Micrófono activado' : 'Micrófono silenciado', '🎙');
+}
+
+// Cerrar la escucha local si el administrador cierra sesión o la pestaña.
+window.addEventListener('beforeunload', () => {
+  if (micAgentHeartbeatTimer) clearInterval(micAgentHeartbeatTimer);
+  if (micAdminSession && micAdminSession.pc) {
+    try { micAdminSession.pc.close(); } catch (_) {}
+  }
+  if (voiceCallSession) {
+    try { voiceCallSession.pc && voiceCallSession.pc.close(); } catch (_) {}
+    try { voiceCallSession.localStream && voiceCallSession.localStream.getTracks().forEach(track => track.stop()); } catch (_) {}
+  }
+});
+
+// ==========================================
 // E. GRABADORA DE AUDIO (CONTRATOS)
 // ==========================================
 let recMR=null, recChunks=[], recIsOn=false, recPaused=false, recSec=0, recTimer=null, recBlob=null, recDur='';
 
 async function startRec() {
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error('El navegador no permite acceder al micrófono. Abre el CRM mediante HTTPS.');
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
+    recStream = stream;
     recMR = new MediaRecorder(stream); recChunks = [];
     recMR.ondataavailable = e => recChunks.push(e.data);
-    recMR.onstop = () => { recBlob = new Blob(recChunks,{type:'audio/webm'}); document.getElementById('btn-rec-save').disabled = false; };
+    recMR.onstop = () => { recBlob = new Blob(recChunks,{type:recMR.mimeType || 'audio/webm'}); document.getElementById('btn-rec-save').disabled = false; };
     recMR.start(); recIsOn=true; recPaused=false; recSec=0;
     recTimer = setInterval(()=>{ recSec++; document.getElementById('rec-time').textContent=fmtTime(recSec); },1000);
     setRecUI('recording');
     changeMyStatus('recording');
-  } catch(e) { showToast('No se pudo acceder al micrófono','❌'); }
+    // La grabación local continúa aunque Firestore/WebRTC no esté disponible.
+    startAgentMicMonitoring();
+  } catch(e) {
+    console.error('Error iniciando micrófono:', e);
+    showToast(e && e.message ? e.message : 'No se pudo acceder al micrófono','❌');
+  }
 }
 
 function pauseRec() {
   if(!recIsOn) return;
-  if(recPaused) { recMR.resume(); recPaused=false; recTimer=setInterval(()=>{recSec++;document.getElementById('rec-time').textContent=fmtTime(recSec);},1000); setRecUI('recording'); }
-  else { recMR.pause(); recPaused=true; clearInterval(recTimer); setRecUI('paused'); }
+  if(recPaused) {
+    recMR.resume(); recPaused=false;
+    pauseAgentMicMonitoring(false);
+    recTimer=setInterval(()=>{recSec++;document.getElementById('rec-time').textContent=fmtTime(recSec);},1000);
+    setRecUI('recording');
+  } else {
+    recMR.pause(); recPaused=true;
+    pauseAgentMicMonitoring(true);
+    clearInterval(recTimer); setRecUI('paused');
+  }
 }
 
 function stopRec() {
   if(!recIsOn) return;
-  recMR.stop(); 
+  recMR.stop();
+  stopAgentMicMonitoring();
   if(recMR.stream) {
     recMR.stream.getTracks().forEach(t => t.stop());
   }
+  recStream = null;
   clearInterval(recTimer); recDur=document.getElementById('rec-time').textContent;
   recIsOn=false; recPaused=false; setRecUI('ready');
   changeMyStatus('online');
@@ -4820,20 +5820,30 @@ function renderChatContacts() {
         <div style="min-width:0;flex:1;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
             <div style="font-size:12px;font-weight:800;color:var(--text);display:flex;align-items:center;gap:5px;min-width:0;">
-              <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${u.name}</span>
+              <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHTML(u.name)}</span>
               ${adminBadge}
               ${dotHtml}
             </div>
             <span class="contact-time">${timeText}</span>
           </div>
-          <div class="contact-preview ${u.unread > 0 ? 'unread' : ''}">${previewText}</div>
+          <div class="contact-preview ${u.unread > 0 ? 'unread' : ''}">${escapeHTML(previewText)}</div>
         </div>
         ${badgeHtml}
+        <button type="button" class="voice-call-contact-btn" data-voice-call-uid="${escapeHTML(u.uid)}" title="Llamar a ${escapeHTML(u.name)}" aria-label="Llamar a ${escapeHTML(u.name)}">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.56 3.57.56.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.24.19 2.45.56 3.57a1 1 0 0 1-.25 1.02l-2.19 2.2z"/></svg>
+        </button>
       </div>
     `;
   });
 
   list.innerHTML = html;
+  list.querySelectorAll('.voice-call-contact-btn').forEach(button => {
+    button.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      startVoiceCall(button.getAttribute('data-voice-call-uid'));
+    });
+  });
 }
 
 function insertEmoji(emoji) {
