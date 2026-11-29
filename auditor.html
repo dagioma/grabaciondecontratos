@@ -116,6 +116,7 @@ audio{height:32px;width:220px;max-width:100%;outline:none;border-radius:20px}aud
   </div>
   <div class="topbar-actions">
     <span id="user-badge" class="user-badge">Verificando...</span>
+    <button class="btn secondary" id="btn-sync-audio-cache" onclick="sincronizarHistorialAuditoria()" title="Actualiza la caché; lee todos los documentos de Firebase una vez al pulsarlo">↻ Sincronizar historial</button>
     <button class="btn secondary" id="btn-theme-auditor" onclick="toggleAuditorTheme()">☀️ Claro</button>
     <button class="btn danger" onclick="cerrarSesion()">Salir</button>
     <button class="btn info" onclick="abrirModalDescarga()">⬇ Descargar audios</button>
@@ -137,7 +138,7 @@ audio{height:32px;width:220px;max-width:100%;outline:none;border-radius:20px}aud
         <input type="date" id="date-filter" class="inp date-filter" onchange="applyFilters()">
         <button class="btn sm secondary" onclick="clearDate()" title="Limpiar fecha">✖</button>
       </div>
-      <div id="load-status" class="load-status" aria-live="polite">Preparando historial...</div>
+      <div id="load-status" class="load-status" aria-live="polite">Abriendo caché local del historial…</div>
     </div>
 
     <div class="table-container">
@@ -147,8 +148,7 @@ audio{height:32px;width:220px;max-width:100%;outline:none;border-radius:20px}aud
       </table>
     </div>
     <div class="table-footer">
-      <span id="results-info" class="results-info">Cargando...</span>
-      <button class="btn sm" id="btn-load-more" onclick="cargarMasAudios()" style="display:none">Cargar 50 más</button>
+      <span id="results-info" class="results-info">Abriendo caché local…</span>
     </div>
   </main>
 
@@ -191,7 +191,7 @@ audio{height:32px;width:220px;max-width:100%;outline:none;border-radius:20px}aud
 <div class="modal-overlay" id="downloadModal">
   <div class="modal">
     <h2>📦 Configurar descarga ZIP</h2>
-    <p>La descarga consulta el historial completo, no solamente los audios visibles. En Chrome o Edge se guarda un único ZIP directamente en disco para evitar saturar la memoria; en otros navegadores se generan ZIP por partes.</p>
+    <p>La lista y los filtros se obtienen de la caché local, sin lecturas de documentos de Firestore. Para crear el ZIP sí se descargan los archivos de audio desde Firebase Storage. En Chrome o Edge se guarda un único ZIP directamente en disco para reducir el uso de memoria; en otros navegadores se generan ZIP por partes.</p>
     <select id="dl-type" class="inp" style="width:100%;margin-bottom:16px;padding:12px;font-weight:600" onchange="toggleDlRange()">
       <option value="hoy">📅 Solo los audios de hoy</option>
       <option value="mes">📆 Los audios de este mes</option>
@@ -337,8 +337,230 @@ const auth = firebase.auth();
 const storage = firebase.storage();
 const audiosRef = db.collection('historial_llamadas');
 
-const PAGE_SIZE = 50;
-const SCAN_BATCH_SIZE = 500;
+const PAGE_SIZE = 50; // Se conserva como tamaño de lote de interfaz/compatibilidad; no limita los resultados.
+const SCAN_BATCH_SIZE = 400;
+// =========================================================
+// CACHÉ LOCAL COMPARTIDA DE AUDIOS (CRM + AUDITORÍA)
+// Las búsquedas, filtros, tablas y exportaciones trabajan en IndexedDB.
+// Firestore solo se lee durante la sincronización inicial o manual.
+// =========================================================
+const AUDIO_CACHE_DB_NAME = 'i360_audio_cache_shared_v1';
+let audioCacheDbPromise = null;
+let audioCacheSyncRunning = false;
+
+function openAudioCacheDb() {
+  if (audioCacheDbPromise) return audioCacheDbPromise;
+  audioCacheDbPromise = new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) {
+      reject(new Error('Este navegador no admite IndexedDB.'));
+      return;
+    }
+    const request = indexedDB.open(AUDIO_CACHE_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains('audios')) database.createObjectStore('audios', { keyPath: 'id' });
+      if (!database.objectStoreNames.contains('staging')) database.createObjectStore('staging', { keyPath: 'id' });
+      if (!database.objectStoreNames.contains('meta')) database.createObjectStore('meta', { keyPath: 'key' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('No se pudo abrir la caché local.'));
+    request.onblocked = () => reject(new Error('La caché está bloqueada por otra pestaña. Cierra otras pestañas del CRM y vuelve a intentar.'));
+  }).catch(error => {
+    audioCacheDbPromise = null;
+    throw error;
+  });
+  return audioCacheDbPromise;
+}
+
+function normalizeAudioForCache(record) {
+  const clean = { ...(record || {}) };
+  delete clean._doc;
+  ['timestamp', 'updatedAt', 'createdAt'].forEach(key => {
+    const value = clean[key];
+    if (value && typeof value.toDate === 'function' && Number.isFinite(value.seconds)) {
+      clean[key] = { seconds: value.seconds, nanoseconds: Number(value.nanoseconds || 0) };
+    } else if (value instanceof Date) {
+      clean[key] = { seconds: Math.floor(value.getTime() / 1000), nanoseconds: (value.getTime() % 1000) * 1000000 };
+    }
+  });
+  return clean;
+}
+
+// Orden uniforme para CRM y Auditoría: fecha/hora más reciente primero.
+// Prioriza timestamp de Firestore; usa fecha visible solo como respaldo.
+function audioRecordSortTime(record) {
+  const candidates = [record && record.timestamp, record && record.createdAt];
+  for (const value of candidates) {
+    if (value && typeof value.toDate === 'function') {
+      const time = value.toDate().getTime();
+      if (Number.isFinite(time)) return time;
+    }
+    if (value && Number.isFinite(value.seconds)) {
+      return Number(value.seconds) * 1000 + Math.floor(Number(value.nanoseconds || 0) / 1e6);
+    }
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value > 1e12 ? value : value * 1000;
+    }
+  }
+
+  const raw = String(record && record.fecha || '').trim();
+  let match = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (match) {
+    const d = new Date(+match[1], +match[2] - 1, +match[3], +(match[4] || 0), +(match[5] || 0), +(match[6] || 0));
+    if (Number.isFinite(d.getTime())) return d.getTime();
+  }
+  match = raw.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (match) {
+    let year = match[3] ? +match[3] : new Date().getFullYear();
+    if (year < 100) year += 2000;
+    const d = new Date(year, +match[2] - 1, +match[1], +(match[4] || 0), +(match[5] || 0), +(match[6] || 0));
+    if (Number.isFinite(d.getTime())) return d.getTime();
+  }
+  return 0;
+}
+
+function sortAudioRecordsNewestFirst(records) {
+  return (Array.isArray(records) ? records : []).slice().sort((a, b) => {
+    const delta = audioRecordSortTime(b) - audioRecordSortTime(a);
+    if (delta) return delta;
+    return String(b && b.id || '').localeCompare(String(a && a.id || ''), 'es');
+  });
+}
+
+async function audioCacheGetAll() {
+  const database = await openAudioCacheDb();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('audios', 'readonly');
+    const request = tx.objectStore('audios').getAll();
+    request.onsuccess = () => resolve(sortAudioRecordsNewestFirst((request.result || []).map(normalizeAudioForCache)));
+    request.onerror = () => reject(request.error || new Error('No se pudo leer la caché de audios.'));
+  });
+}
+
+async function audioCachePutMany(records, storeName = 'audios') {
+  if (!records || !records.length) return;
+  const database = await openAudioCacheDb();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    records.forEach(record => {
+      const safe = normalizeAudioForCache(record);
+      if (safe.id) store.put(safe);
+    });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('No se pudieron guardar los audios en caché.'));
+    tx.onabort = () => reject(tx.error || new Error('Se canceló el guardado de la caché.'));
+  });
+}
+
+async function audioCacheRemove(id) {
+  if (!id) return;
+  const database = await openAudioCacheDb();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('audios', 'readwrite');
+    tx.objectStore('audios').delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('No se pudo actualizar la caché.'));
+  });
+}
+
+async function audioCacheGetMeta(key) {
+  const database = await openAudioCacheDb();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('meta', 'readonly');
+    const request = tx.objectStore('meta').get(key);
+    request.onsuccess = () => resolve(request.result ? request.result.value : null);
+    request.onerror = () => reject(request.error || new Error('No se pudo leer el estado de la caché.'));
+  });
+}
+
+async function audioCacheSetMeta(key, value) {
+  const database = await openAudioCacheDb();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('meta', 'readwrite');
+    tx.objectStore('meta').put({ key, value });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('No se pudo guardar el estado de la caché.'));
+  });
+}
+
+async function audioCacheClearStore(storeName) {
+  const database = await openAudioCacheDb();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('No se pudo preparar la sincronización.'));
+  });
+}
+
+async function audioCacheCommitStaging() {
+  const database = await openAudioCacheDb();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(['audios', 'staging'], 'readwrite');
+    const destination = tx.objectStore('audios');
+    const staging = tx.objectStore('staging');
+    const request = staging.getAll();
+    request.onsuccess = () => {
+      destination.clear();
+      (request.result || []).forEach(record => destination.put(record));
+      staging.clear();
+    };
+    request.onerror = () => tx.abort();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('No se pudo aplicar la nueva caché.'));
+    tx.onabort = () => reject(tx.error || new Error('Se canceló la actualización de la caché.'));
+  });
+}
+
+function mapAudioSnapshotDoc(doc) {
+  return normalizeAudioForCache({ ...doc.data(), id: doc.id });
+}
+
+async function esperarFinSincronizacionAudioCache() {
+  while (audioCacheSyncRunning) await new Promise(resolve => setTimeout(resolve, 120));
+}
+
+async function downloadFullAudioCacheFromFirestore(onProgress, skipIfInitialized = false) {
+  const runSync = async () => {
+    // Dos páginas abiertas en el mismo navegador comparten una sola sincronización inicial.
+    if (skipIfInitialized && await audioCacheGetMeta('initialized')) return await audioCacheGetAll();
+    if (audioCacheSyncRunning) throw new Error('Ya hay una sincronización de audios en curso.');
+    audioCacheSyncRunning = true;
+    try {
+      await audioCacheClearStore('staging');
+      let cursor = null;
+      let total = 0;
+      const batchSize = 400;
+      const docIdField = firebase.firestore.FieldPath.documentId();
+      while (true) {
+        let query = firebase.firestore().collection('historial_llamadas').orderBy(docIdField).limit(batchSize);
+        if (cursor) query = query.startAfter(cursor);
+        const snapshot = await query.get({ source: 'server' });
+        if (snapshot.empty) break;
+        const records = snapshot.docs.map(mapAudioSnapshotDoc);
+        await audioCachePutMany(records, 'staging');
+        total += records.length;
+        cursor = snapshot.docs[snapshot.docs.length - 1];
+        if (typeof onProgress === 'function') onProgress(total);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        if (snapshot.size < batchSize) break;
+      }
+      await audioCacheCommitStaging();
+      await audioCacheSetMeta('initialized', true);
+      await audioCacheSetMeta('lastFullSyncAt', Date.now());
+      return await audioCacheGetAll();
+    } finally {
+      audioCacheSyncRunning = false;
+    }
+  };
+
+  if (navigator.locks && typeof navigator.locks.request === 'function') {
+    return navigator.locks.request(`${AUDIO_CACHE_DB_NAME}_sync`, { mode: 'exclusive' }, runSync);
+  }
+  return runSync();
+}
+
 let allAudios = [];
 let fullIndexAudios = null;
 let fullIndexPromise = null;
@@ -427,69 +649,72 @@ auth.onAuthStateChanged(user => {
   }
 });
 
-function mapDoc(doc) {
-  return { ...doc.data(), id: doc.id, _doc: doc };
-}
-
 async function cargarPrimeraPagina() {
   if (isLoadingPage) return;
   isLoadingPage = true;
-  setLoadStatus('Cargando los primeros 50 audios...', true);
+  setLoadStatus('Abriendo histórico desde la caché local…', true);
   try {
-    const snapshot = await audiosRef.orderBy('timestamp', 'desc').limit(PAGE_SIZE).get();
-    allAudios = snapshot.docs.map(mapDoc);
-    lastVisibleDoc = snapshot.docs.length ? snapshot.docs[snapshot.docs.length - 1] : null;
-    hasMoreDb = snapshot.size === PAGE_SIZE;
-    visibleLimit = PAGE_SIZE;
+    const initialized = await audioCacheGetMeta('initialized');
+    let cached = await audioCacheGetAll();
+    if (!initialized) {
+      setLoadStatus('Primera sincronización: descargando el histórico completo una sola vez…', true);
+      cached = await downloadFullAudioCacheFromFirestore(count => {
+        setLoadStatus(`Primera sincronización desde Firebase: ${count.toLocaleString('es-PE')} audios…`, true);
+      }, true);
+    }
+    allAudios = sortAudioRecordsNewestFirst(cached);
+    fullIndexAudios = allAudios;
+    visibleLimit = cached.length;
+    hasMoreDb = false;
     populateAgentFilter(allAudios);
     refreshView();
-    setLoadStatus(`Carga inicial lista: ${allAudios.length} audios. Puedes cargar más sin traer todo el historial.`, false);
+    const syncAt = await audioCacheGetMeta('lastFullSyncAt');
+    const dateLabel = syncAt ? new Date(syncAt).toLocaleString('es-PE') : 'sin fecha';
+    setLoadStatus(`${allAudios.length.toLocaleString('es-PE')} audios desde caché local · última sincronización: ${dateLabel} · búsquedas sin lecturas de Firestore`, false);
   } catch (error) {
-    console.error('Error al cargar audios:', error);
-    setLoadStatus('Error al consultar Firebase. Revisa la conexión y las reglas de Firestore.', false);
-    document.getElementById('audio-table-body').innerHTML = '<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--danger)">No se pudo cargar el historial.</td></tr>';
+    console.error('Error al abrir la caché de audios:', error);
+    setLoadStatus('No se pudo abrir la caché local. Revisa el almacenamiento del navegador.', false);
+    document.getElementById('audio-table-body').innerHTML = '<tr><td colspan="10" style="text-align:center;padding:40px;color:var(--danger)">No se pudo cargar la caché del historial. Comprueba que el sitio esté abierto desde HTTPS y vuelve a intentar.</td></tr>';
   } finally {
     isLoadingPage = false;
+    updateLoadMoreButton();
+  }
+}
+
+async function sincronizarHistorialAuditoria() {
+  if (audioCacheSyncRunning) return;
+  const confirmed = confirm('Esta acción vuelve a leer todo historial_llamadas desde Firestore y reemplaza la caché local. Se cobra por los documentos leídos. Las búsquedas, filtros, exportaciones y ZIP no hacen esta consulta. ¿Deseas continuar?');
+  if (!confirmed) return;
+  const button = document.getElementById('btn-sync-audio-cache');
+  const original = button ? button.textContent : '';
+  if (button) { button.disabled = true; button.textContent = 'Sincronizando…'; }
+  isLoadingPage = true;
+  try {
+    const records = await downloadFullAudioCacheFromFirestore(count => {
+      setLoadStatus(`Actualizando caché desde Firebase: ${count.toLocaleString('es-PE')} documentos…`, true);
+    });
+    allAudios = sortAudioRecordsNewestFirst(records);
+    fullIndexAudios = allAudios;
+    populateAgentFilter(allAudios);
+    refreshView();
+    const syncAt = await audioCacheGetMeta('lastFullSyncAt');
+    setLoadStatus(`Caché actualizada: ${records.length.toLocaleString('es-PE')} audios · ${new Date(syncAt).toLocaleString('es-PE')}`, false);
+    showToast(`Histórico local actualizado: ${records.length.toLocaleString('es-PE')} registros`, 4000);
+  } catch (error) {
+    console.error('Error al sincronizar histórico:', error);
+    showToast(`No se pudo actualizar la caché: ${error.message || 'error'}`, 5000);
+    setLoadStatus('No se pudo completar la sincronización. La caché anterior se conserva si no se pudo aplicar el reemplazo.', false);
+  } finally {
+    isLoadingPage = false;
+    if (button) { button.disabled = false; button.textContent = original || '↻ Sincronizar historial'; }
     updateLoadMoreButton();
   }
 }
 
 async function cargarMasAudios() {
-  if (isLoadingPage) return;
-
-  if (fullIndexAudios) {
-    if (visibleLimit < currentFilteredAudios.length) {
-      visibleLimit += PAGE_SIZE;
-      renderCurrentView();
-    }
-    return;
-  }
-
-  if (!hasMoreDb || !lastVisibleDoc) return;
-  isLoadingPage = true;
-  updateLoadMoreButton();
-  setLoadStatus('Cargando 50 audios adicionales...', true);
-
-  try {
-    const snapshot = await audiosRef.orderBy('timestamp', 'desc').startAfter(lastVisibleDoc).limit(PAGE_SIZE).get();
-    const existingIds = new Set(allAudios.map(audio => audio.id));
-    snapshot.docs.forEach(doc => {
-      if (!existingIds.has(doc.id)) allAudios.push(mapDoc(doc));
-    });
-    lastVisibleDoc = snapshot.docs.length ? snapshot.docs[snapshot.docs.length - 1] : lastVisibleDoc;
-    hasMoreDb = snapshot.size === PAGE_SIZE;
-    visibleLimit = allAudios.length;
-    populateAgentFilter(allAudios);
-    refreshView();
-    setLoadStatus(`Hay ${allAudios.length} audios cargados. Puedes seguir cargando en bloques de 50.`, false);
-  } catch (error) {
-    console.error('Error al cargar más audios:', error);
-    setLoadStatus('No se pudieron cargar más audios. Inténtalo nuevamente.', false);
-    showToast('Error al cargar más audios', 3000);
-  } finally {
-    isLoadingPage = false;
-    updateLoadMoreButton();
-  }
+  // Compatibilidad con botones antiguos: todos los registros ya están en memoria/caché.
+  visibleLimit = currentFilteredAudios.length;
+  renderCurrentView();
 }
 
 function populateAgentFilter(audios) {
@@ -525,50 +750,13 @@ function criteriaNeedGlobalScan(criteria) {
 
 async function ensureFullIndex() {
   if (fullIndexAudios) return fullIndexAudios;
-  if (fullIndexPromise) return fullIndexPromise;
-
-  fullIndexPromise = (async () => {
-    const collected = [];
-    let cursor = null;
-    let scanned = 0;
-    setLoadStatus('Preparando búsqueda global del historial...', true);
-
-    while (true) {
-      let query = audiosRef.orderBy('timestamp', 'desc').limit(SCAN_BATCH_SIZE);
-      if (cursor) query = query.startAfter(cursor);
-      const snapshot = await query.get();
-      if (snapshot.empty) break;
-
-      snapshot.docs.forEach(doc => collected.push(mapDoc(doc)));
-      scanned += snapshot.size;
-      cursor = snapshot.docs[snapshot.docs.length - 1];
-      setLoadStatus(`Indexando historial para búsqueda global: ${scanned.toLocaleString('es-PE')} audios revisados...`, true);
-
-      await new Promise(resolve => setTimeout(resolve, 0));
-      if (snapshot.size < SCAN_BATCH_SIZE) break;
-    }
-
-    fullIndexAudios = collected;
-    allAudios = collected;
-    lastVisibleDoc = cursor;
-    hasMoreDb = false;
-    visibleLimit = PAGE_SIZE;
-    populateAgentFilter(fullIndexAudios);
-    currentFilteredAudios = fullIndexAudios.filter(audio => audioMatchesCriteria(audio, getFilterCriteria()));
-    renderCurrentView();
-    setLoadStatus(`Búsqueda global lista: ${scanned.toLocaleString('es-PE')} audios disponibles en memoria.`, false);
-    return fullIndexAudios;
-  })();
-
-  try {
-    return await fullIndexPromise;
-  } catch (error) {
-    console.error('Error al indexar el historial completo:', error);
-    setLoadStatus('No se pudo completar la búsqueda global. Revisa Firebase e inténtalo otra vez.', false);
-    throw error;
-  } finally {
-    fullIndexPromise = null;
-  }
+  const initialized = await audioCacheGetMeta('initialized');
+  if (!initialized) throw new Error('El histórico todavía no está sincronizado. Pulsa Sincronizar historial una vez.');
+  const cached = await audioCacheGetAll();
+  allAudios = cached;
+  fullIndexAudios = cached;
+  populateAgentFilter(cached);
+  return cached;
 }
 
 function audioMatchesCriteria(audio, criteria) {
@@ -593,24 +781,12 @@ function applyFilters() {
 
 async function runFilters(requestId) {
   const criteria = getFilterCriteria();
-  try {
-    if (criteriaNeedGlobalScan(criteria) && !fullIndexAudios) {
-      setLoadStatus('Buscando en todo el historial, no solo en los audios visibles...', true);
-      await ensureFullIndex();
-    }
-    if (requestId !== filterRequestId) return;
-    const source = fullIndexAudios || allAudios;
-    currentFilteredAudios = source.filter(audio => audioMatchesCriteria(audio, criteria));
-    visibleLimit = PAGE_SIZE;
-    renderCurrentView();
-    if (fullIndexAudios) {
-      setLoadStatus(`Búsqueda completa: ${currentFilteredAudios.length.toLocaleString('es-PE')} coincidencias en todo el historial.`, false);
-    } else {
-      setLoadStatus(`Mostrando los audios cargados (${allAudios.length}). Escribe una búsqueda para consultar todo el historial.`, false);
-    }
-  } catch (error) {
-    if (requestId === filterRequestId) showToast('No se pudo completar la búsqueda global', 3500);
-  }
+  if (requestId !== filterRequestId) return;
+  const source = fullIndexAudios || allAudios;
+  currentFilteredAudios = source.filter(audio => audioMatchesCriteria(audio, criteria));
+  visibleLimit = currentFilteredAudios.length;
+  renderCurrentView();
+  setLoadStatus(`Búsqueda local: ${currentFilteredAudios.length.toLocaleString('es-PE')} coincidencias · 0 consultas de Firestore`, false);
 }
 
 function refreshView() {
@@ -621,7 +797,7 @@ function refreshView() {
 }
 
 function renderCurrentView() {
-  renderTableHTML(currentFilteredAudios.slice(0, visibleLimit));
+  renderTableHTML(currentFilteredAudios);
   updateAnalytics(currentFilteredAudios);
   updateLoadMoreButton();
 }
@@ -629,27 +805,10 @@ function renderCurrentView() {
 function updateLoadMoreButton() {
   const button = document.getElementById('btn-load-more');
   const info = document.getElementById('results-info');
-  const shown = Math.min(visibleLimit, currentFilteredAudios.length);
-  info.textContent = `Mostrando ${shown.toLocaleString('es-PE')} de ${currentFilteredAudios.length.toLocaleString('es-PE')} resultados` +
-    (fullIndexAudios ? ' · búsqueda sobre todo el historial' : ' · historial cargado por páginas');
-
-  if (isLoadingPage || fullIndexPromise) {
-    button.style.display = 'inline-flex';
-    button.disabled = true;
-    button.textContent = 'Cargando...';
-    return;
-  }
-
-  if (visibleLimit < currentFilteredAudios.length) {
-    button.style.display = 'inline-flex';
-    button.disabled = false;
-    button.textContent = `Mostrar ${Math.min(PAGE_SIZE, currentFilteredAudios.length - visibleLimit)} más`;
-  } else if (!fullIndexAudios && hasMoreDb && !criteriaNeedGlobalScan(getFilterCriteria())) {
-    button.style.display = 'inline-flex';
-    button.disabled = false;
-    button.textContent = 'Cargar 50 más';
-  } else {
+  if (info) info.textContent = `${currentFilteredAudios.length.toLocaleString('es-PE')} resultados · todos desde caché local`;
+  if (button) {
     button.style.display = 'none';
+    button.disabled = true;
   }
 }
 
@@ -676,6 +835,7 @@ function createCell(text, className = '') {
 }
 
 function renderTableHTML(dataArray) {
+  dataArray = sortAudioRecordsNewestFirst(dataArray);
   const tbody = document.getElementById('audio-table-body');
   const fragment = document.createDocumentFragment();
 
@@ -846,22 +1006,8 @@ function getAudioDateForDeletion(audio) {
 }
 
 async function cargarTodosLosDocumentosDeAudios() {
-  const records = [];
-  let cursor = null;
-  const batchSize = 400;
-  const docIdField = firebase.firestore.FieldPath.documentId();
-  while (true) {
-    let query = audiosRef.orderBy(docIdField).limit(batchSize);
-    if (cursor) query = query.startAfter(cursor);
-    const snap = await query.get();
-    if (snap.empty) break;
-    snap.docs.forEach(doc => records.push({ ...doc.data(), id: doc.id }));
-    cursor = snap.docs[snap.docs.length - 1];
-    setLoadStatus(`Revisando historial para eliminación: ${records.length.toLocaleString('es-PE')} registros...`, true);
-    if (snap.size < batchSize) break;
-    await new Promise(resolve => setTimeout(resolve, 0));
-  }
-  return records;
+  // La vista previa de borrado se calcula en memoria/cache y no consulta Firestore.
+  return await ensureFullIndex();
 }
 
 function construirFirmaEliminacion() {
@@ -908,7 +1054,7 @@ async function previsualizarEliminacion() {
   const button = document.getElementById('btn-preview-delete');
   const originalText = button.textContent;
   button.disabled = true;
-  button.textContent = 'Consultando Firebase...';
+  button.textContent = 'Calculando desde caché…';
   try {
     const signature = construirFirmaEliminacion();
     const allRecords = await cargarTodosLosDocumentosDeAudios();
@@ -925,7 +1071,7 @@ async function previsualizarEliminacion() {
     document.getElementById('delete-confirm-text').value = '';
     actualizarBotonEliminar();
     showToast(selected.length ? `Vista previa lista: ${selected.length} audios.` : 'No hay audios para ese criterio.', 3500);
-    setLoadStatus(`Vista previa de eliminación lista: ${selected.length} audios seleccionados.`, false);
+    setLoadStatus(`Vista previa local: ${selected.length} audios seleccionados · sin lecturas de Firestore.`, false);
   } catch (error) {
     console.error('Error preparando eliminación:', error);
     deleteCandidateRecords = null;
@@ -984,6 +1130,7 @@ function quitarAudioDeMemoria(id) {
   allAudios = allAudios.filter(audio => audio.id !== id);
   if (fullIndexAudios) fullIndexAudios = fullIndexAudios.filter(audio => audio.id !== id);
   if (currentFilteredAudios) currentFilteredAudios = currentFilteredAudios.filter(audio => audio.id !== id);
+  esperarFinSincronizacionAudioCache().then(() => audioCacheRemove(id)).catch(error => console.warn('No se pudo quitar el audio de la caché:', error));
 }
 
 async function eliminarUnAudio(id) {
@@ -1063,10 +1210,9 @@ async function ejecutarEliminacionMasiva() {
     document.getElementById('delete-confirm-text').disabled = true;
     showToast(failed ? `Eliminación parcial: ${deleted} correctos y ${failed} errores.` : `Se eliminaron ${deleted} audios correctamente de Firebase.`, 5500);
     setLoadStatus(`Eliminación finalizada: ${deleted} audios eliminados, ${failed} errores.`, false);
-    if (deleted && !fullIndexAudios) {
-      // Reiniciar cursor de paginación para evitar cursores que apuntan a documentos ya borrados.
-      lastVisibleDoc = null;
-      hasMoreDb = true;
+    if (deleted) {
+      fullIndexAudios = allAudios;
+      currentFilteredAudios = currentFilteredAudios.filter(audio => allAudios.some(item => item.id === audio.id));
     }
   } finally {
     deleteOperationRunning = false;
@@ -1080,9 +1226,7 @@ async function ejecutarEliminacionMasiva() {
 
 function updateAnalytics(dataArray) {
   document.getElementById('val-total-audios').textContent = dataArray.length.toLocaleString('es-PE');
-  document.getElementById('sub-audios').textContent = fullIndexAudios
-    ? 'Coincidencias en todo el historial'
-    : 'Solo los audios cargados hasta ahora';
+  document.getElementById('sub-audios').textContent = 'Histórico completo desde caché local';
 
   let totalSeconds = 0;
   const agentCounts = Object.create(null);
@@ -1338,8 +1482,8 @@ async function prepararYDescargarZip() {
     }
 
     cerrarModalDescarga();
-    setLoadStatus('Preparando la lista completa de audios para la descarga...', true);
-    button.textContent = 'Consultando historial...';
+    setLoadStatus('Preparando la lista completa desde la caché local…', true);
+    button.textContent = 'Leyendo caché local…';
     const allRecords = await ensureFullIndex();
     const selected = filtrarPorTipoDescarga(allRecords, type, startDate, endDate);
     if (!selected.length) {
