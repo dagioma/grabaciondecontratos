@@ -348,6 +348,21 @@ const TABLE_RENDER_BATCH_SIZE = 120;
 const AUDIO_CACHE_DB_NAME = 'i360_audio_cache_shared_v1';
 let audioCacheDbPromise = null;
 let audioCacheSyncRunning = false;
+const AUDIO_CACHE_CHANNEL_NAME = 'i360_audio_cache_events_v1';
+let audioCacheChannel = null;
+try {
+  if ('BroadcastChannel' in window) {
+    audioCacheChannel = new BroadcastChannel(AUDIO_CACHE_CHANNEL_NAME);
+  }
+} catch (_) {}
+
+function publicarCambioCacheAudios(event) {
+  const payload = { ...event, origin: 'auditoria', at: Date.now() };
+  try {
+    if (audioCacheChannel) audioCacheChannel.postMessage(payload);
+    else localStorage.setItem(AUDIO_CACHE_CHANNEL_NAME, JSON.stringify(payload));
+  } catch (_) {}
+}
 
 function openAudioCacheDb() {
   if (audioCacheDbPromise) return audioCacheDbPromise;
@@ -695,6 +710,7 @@ async function sincronizarHistorialAuditoria() {
     populateAgentFilter(allAudios);
     refreshView();
     const syncAt = await audioCacheGetMeta('lastFullSyncAt');
+    publicarCambioCacheAudios({ type: 'replace' });
     setLoadStatus(`Historial completo actualizado: ${records.length.toLocaleString('es-PE')} audios · ordenados del más reciente al más antiguo · ${new Date(syncAt).toLocaleString('es-PE')}`, false);
     showToast(`Histórico local actualizado: ${records.length.toLocaleString('es-PE')} registros`, 4000);
   } catch (error) {
@@ -790,6 +806,45 @@ function refreshView() {
   currentFilteredAudios = source.filter(audio => audioMatchesCriteria(audio, criteria));
   renderCurrentView();
 }
+
+// Mantiene actualizadas las otras pestañas que comparten esta misma caché local.
+async function recibirCambioCacheAudios(event) {
+  const change = event && event.data ? event.data : event;
+  if (!change) return;
+  if (change.type === 'delete' && change.id) {
+    allAudios = allAudios.filter(audio => audio.id !== change.id);
+    if (fullIndexAudios) fullIndexAudios = fullIndexAudios.filter(audio => audio.id !== change.id);
+    currentFilteredAudios = currentFilteredAudios.filter(audio => audio.id !== change.id);
+    refreshView();
+    return;
+  }
+  if (change.type === 'upsert' && Array.isArray(change.records)) {
+    const byId = new Map(allAudios.map(audio => [audio.id, audio]));
+    change.records.forEach(audio => { if (audio && audio.id) byId.set(audio.id, { ...(byId.get(audio.id) || {}), ...audio }); });
+    allAudios = sortAudioRecordsNewestFirst(Array.from(byId.values()));
+    fullIndexAudios = allAudios;
+    refreshView();
+    return;
+  }
+  if (change.type === 'replace') {
+    try {
+      const records = await audioCacheGetAll();
+      allAudios = sortAudioRecordsNewestFirst(records);
+      fullIndexAudios = allAudios;
+      populateAgentFilter(allAudios);
+      refreshView();
+      setLoadStatus(`${allAudios.length.toLocaleString('es-PE')} audios · caché local actualizada desde otra pestaña.`, false);
+    } catch (error) {
+      console.warn('No se pudo actualizar la caché compartida:', error);
+    }
+  }
+}
+
+if (audioCacheChannel) audioCacheChannel.onmessage = recibirCambioCacheAudios;
+window.addEventListener('storage', event => {
+  if (event.key !== AUDIO_CACHE_CHANNEL_NAME || !event.newValue) return;
+  try { recibirCambioCacheAudios(JSON.parse(event.newValue)); } catch (_) {}
+});
 
 function renderCurrentView() {
   renderTableHTML(currentFilteredAudios);
@@ -1153,8 +1208,12 @@ function quitarAudioDeMemoria(id) {
   allAudios = allAudios.filter(audio => audio.id !== id);
   if (fullIndexAudios) fullIndexAudios = fullIndexAudios.filter(audio => audio.id !== id);
   if (currentFilteredAudios) currentFilteredAudios = currentFilteredAudios.filter(audio => audio.id !== id);
-  esperarFinSincronizacionAudioCache().then(() => audioCacheRemove(id)).catch(error => console.warn('No se pudo quitar el audio de la caché:', error));
+  esperarFinSincronizacionAudioCache().then(async () => {
+    await audioCacheRemove(id);
+    publicarCambioCacheAudios({ type: 'delete', id });
+  }).catch(error => console.warn('No se pudo quitar el audio de la caché:', error));
 }
+
 
 async function eliminarUnAudio(id) {
   if (!isAdminAuditor()) return showToast('Solo el administrador puede eliminar audios.', 3500);
