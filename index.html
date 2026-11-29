@@ -2556,6 +2556,14 @@ let dailyChart = null;
 let trendChart = null; 
 let currentAgents = []; 
 let heartbeatTimer = null; 
+let mainFirestoreUnsubs = [];
+let persistentChatListenerUnsub = null;
+let mainListenersStarted = false;
+let mainPresenceRenderTimer = null;
+let crmAudioCacheLoaded = false;
+let crmAudioCacheLoadPromise = null;
+let crmRecentAudioIds = new Set();
+let crmAudioCacheChannel = null;
 
 let myProfile = { name: 'Cargando...', avatarUrl: '', bio: '' };
 let allProfilesCache = {};
@@ -2950,50 +2958,69 @@ function changeMyStatus(newStatus) {
   const overlay = document.getElementById('offline-overlay');
   const topBtn = document.getElementById('top-status-btn');
   const sbStatus = document.getElementById('sb-status-text');
-  
-  if(newStatus === 'offline') {
+
+  if (newStatus === 'offline') {
     overlay.classList.add('show');
     topBtn.innerHTML = '<span class="status-dot-offline" style="margin-right:6px;"></span> Desconectado';
     topBtn.style.background = 'var(--border2)';
     topBtn.style.color = 'white';
     topBtn.disabled = false;
     sbStatus.innerHTML = '<span class="status-dot-offline" style="margin-right:4px;"></span> Desconectado';
-  } else if(newStatus === 'online') {
+  } else if (newStatus === 'online') {
     overlay.classList.remove('show');
     topBtn.innerHTML = '<span class="pulse-dot anim" style="margin-right:6px;"></span> Disponible (Detener)';
     topBtn.style.background = 'rgba(16,185,129,0.16)';
     topBtn.style.color = 'var(--success)';
     topBtn.disabled = false;
     sbStatus.innerHTML = '<span class="pulse-dot anim" style="margin-right:4px;"></span> Disponible';
-  } else if(newStatus === 'recording') {
+  } else if (newStatus === 'recording') {
     overlay.classList.remove('show');
     topBtn.innerHTML = '<span class="pulse-dot-red" style="margin-right:6px;"></span> Grabando Contrato...';
     topBtn.style.background = 'rgba(239,68,68,0.16)';
     topBtn.style.color = 'var(--danger)';
-    topBtn.disabled = true; 
+    topBtn.disabled = true;
     sbStatus.innerHTML = '<span class="pulse-dot-red" style="margin-right:4px;"></span> Grabando...';
   }
-  updatePresence(true); 
+
+  updatePresence(true);
 }
 
 function toggleStatusManual() {
-  if (myCurrentStatus === 'offline') { changeMyStatus('online'); }
-  else { changeMyStatus('offline'); }
+  if (myCurrentStatus === 'offline') changeMyStatus('online');
+  else changeMyStatus('offline');
 }
 
 function updatePresence(force = false) {
-  if(!CU || !CUP) return;
+  if (!CU || !CUP || !db) return;
+
+  // Un asesor desconectado no necesita heartbeat: una sola escritura deja registrado el estado.
+  if (myCurrentStatus === 'offline') {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+    if (force) {
+      db.collection('presence').doc(CU.uid).set({
+        name: CUP.name,
+        online: false,
+        status: 'offline',
+        lastSeen: Date.now()
+      }, { merge: true }).catch(error => console.warn('Error actualizando presencia:', error));
+    }
+    return;
+  }
+
   const sendHeartbeat = () => {
+    if (!CU || myCurrentStatus === 'offline') return;
     db.collection('presence').doc(CU.uid).set({
       name: CUP.name,
-      online: myCurrentStatus !== 'offline', 
-      status: myCurrentStatus, 
-      lastSeen: Date.now() 
-    }, {merge: true}).catch(e => console.log('Error updatePresence:', e));
+      online: true,
+      status: myCurrentStatus,
+      lastSeen: Date.now()
+    }, { merge: true }).catch(error => console.warn('Error actualizando presencia:', error));
   };
-  if(force) sendHeartbeat();
-  if(heartbeatTimer) clearInterval(heartbeatTimer);
-  heartbeatTimer = setInterval(sendHeartbeat, 25000); 
+
+  if (heartbeatTimer) clearInterval(heartbeatTimer);
+  if (force) sendHeartbeat();
+  heartbeatTimer = setInterval(sendHeartbeat, 25000);
 }
 
 // ==========================================
@@ -3493,7 +3520,10 @@ function startDMFromModal() {
 }
 
 async function doLogout() {
-  if(heartbeatTimer) clearInterval(heartbeatTimer); 
+  stopMainListeners();
+  if (persistentChatListenerUnsub) { try { persistentChatListenerUnsub(); } catch (_) {} persistentChatListenerUnsub = null; }
+  if (heartbeatTimer) clearInterval(heartbeatTimer);
+  heartbeatTimer = null; 
   try { 
     if(CU) await db.collection('presence').doc(CU.uid).update({ status: 'offline', online: false, lastSeen: Date.now() }); 
     await auth.signOut();
@@ -4425,6 +4455,9 @@ function toggleVoiceCallMute() {
 
 // Cerrar la escucha local si el administrador cierra sesión o la pestaña.
 window.addEventListener('beforeunload', () => {
+  stopMainListeners();
+  if (persistentChatListenerUnsub) { try { persistentChatListenerUnsub(); } catch (_) {} persistentChatListenerUnsub = null; }
+  if (heartbeatTimer) clearInterval(heartbeatTimer);
   if (micAgentHeartbeatTimer) clearInterval(micAgentHeartbeatTimer);
   if (micAdminSession && micAdminSession.pc) {
     try { micAdminSession.pc.close(); } catch (_) {}
@@ -4666,10 +4699,329 @@ function isTargetedToMe(targetAgentUid) {
   return Boolean(CU && targetAgentUid === CU.uid);
 }
 
+// ==========================================
+// CACHÉ LOCAL COMPARTIDA DE AUDIOS (CRM + AUDITORÍA)
+// Solo descarga el histórico completo cuando la caché aún no existe.
+// Después escucha únicamente los 40 registros más recientes.
+// ==========================================
+const CRM_AUDIO_CACHE_DB_NAME = 'i360_audio_cache_shared_v1';
+const CRM_AUDIO_CACHE_CHANNEL_NAME = 'i360_audio_cache_events_v1';
+let crmAudioCacheDbPromise = null;
+
+function crmOpenAudioCacheDb() {
+  if (crmAudioCacheDbPromise) return crmAudioCacheDbPromise;
+  crmAudioCacheDbPromise = new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('Este navegador no admite IndexedDB.'));
+    const request = indexedDB.open(CRM_AUDIO_CACHE_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains('audios')) database.createObjectStore('audios', { keyPath: 'id' });
+      if (!database.objectStoreNames.contains('staging')) database.createObjectStore('staging', { keyPath: 'id' });
+      if (!database.objectStoreNames.contains('meta')) database.createObjectStore('meta', { keyPath: 'key' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('No se pudo abrir la caché de audios.'));
+    request.onblocked = () => reject(new Error('La caché está bloqueada por otra pestaña. Cierra otras pestañas y vuelve a intentar.'));
+  }).catch(error => {
+    crmAudioCacheDbPromise = null;
+    throw error;
+  });
+  return crmAudioCacheDbPromise;
+}
+
+function crmNormalizeAudioCacheRecord(record) {
+  const clean = { ...(record || {}) };
+  delete clean._doc;
+  ['timestamp', 'updatedAt', 'createdAt'].forEach(key => {
+    const value = clean[key];
+    if (value && typeof value.toDate === 'function' && Number.isFinite(value.seconds)) {
+      clean[key] = { seconds: value.seconds, nanoseconds: Number(value.nanoseconds || 0) };
+    } else if (value instanceof Date) {
+      clean[key] = { seconds: Math.floor(value.getTime() / 1000), nanoseconds: (value.getTime() % 1000) * 1000000 };
+    }
+  });
+  return clean;
+}
+
+function crmAudioSortTime(record) {
+  const value = record && (record.timestamp || record.createdAt);
+  if (value && typeof value.toDate === 'function') return value.toDate().getTime();
+  if (value && Number.isFinite(value.seconds)) return Number(value.seconds) * 1000 + Math.floor(Number(value.nanoseconds || 0) / 1e6);
+  if (typeof value === 'number' && Number.isFinite(value)) return value > 1e12 ? value : value * 1000;
+  const raw = String(record && record.fecha || '').trim();
+  let match = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (match) return new Date(+match[1], +match[2] - 1, +match[3], +(match[4] || 0), +(match[5] || 0), +(match[6] || 0)).getTime();
+  match = raw.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (match) {
+    let year = match[3] ? +match[3] : new Date().getFullYear();
+    if (year < 100) year += 2000;
+    return new Date(year, +match[2] - 1, +match[1], +(match[4] || 0), +(match[5] || 0), +(match[6] || 0)).getTime();
+  }
+  return 0;
+}
+
+function crmSortAudioRecords(records) {
+  return (Array.isArray(records) ? records : []).slice().sort((a, b) => {
+    const delta = crmAudioSortTime(b) - crmAudioSortTime(a);
+    return delta || String(b.id || '').localeCompare(String(a.id || ''), 'es');
+  });
+}
+
+async function crmAudioCacheGetAll() {
+  const database = await crmOpenAudioCacheDb();
+  return new Promise((resolve, reject) => {
+    const request = database.transaction('audios', 'readonly').objectStore('audios').getAll();
+    request.onsuccess = () => resolve(crmSortAudioRecords((request.result || []).map(crmNormalizeAudioCacheRecord)));
+    request.onerror = () => reject(request.error || new Error('No se pudo leer la caché de audios.'));
+  });
+}
+
+async function crmAudioCacheGetMeta(key) {
+  const database = await crmOpenAudioCacheDb();
+  return new Promise((resolve, reject) => {
+    const request = database.transaction('meta', 'readonly').objectStore('meta').get(key);
+    request.onsuccess = () => resolve(request.result ? request.result.value : null);
+    request.onerror = () => reject(request.error || new Error('No se pudo leer el estado de la caché.'));
+  });
+}
+
+async function crmAudioCacheSetMeta(key, value) {
+  const database = await crmOpenAudioCacheDb();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('meta', 'readwrite');
+    tx.objectStore('meta').put({ key, value });
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error('No se pudo guardar el estado de la caché.'));
+  });
+}
+
+async function crmAudioCachePutMany(records, storeName = 'audios') {
+  if (!records || !records.length) return;
+  const database = await crmOpenAudioCacheDb();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    records.forEach(record => {
+      const safe = crmNormalizeAudioCacheRecord(record);
+      if (safe.id) store.put(safe);
+    });
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error('No se pudieron guardar los audios en caché.'));
+  });
+}
+
+async function crmAudioCacheRemove(id) {
+  if (!id) return;
+  const database = await crmOpenAudioCacheDb();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('audios', 'readwrite');
+    tx.objectStore('audios').delete(id);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error('No se pudo actualizar la caché.'));
+  });
+}
+
+async function crmAudioCacheClearStaging() {
+  const database = await crmOpenAudioCacheDb();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('staging', 'readwrite');
+    tx.objectStore('staging').clear();
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error('No se pudo preparar la sincronización.'));
+  });
+}
+
+async function crmAudioCacheCommitStaging() {
+  const database = await crmOpenAudioCacheDb();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(['audios', 'staging'], 'readwrite');
+    const destination = tx.objectStore('audios');
+    const staging = tx.objectStore('staging');
+    const request = staging.getAll();
+    request.onsuccess = () => {
+      destination.clear();
+      (request.result || []).forEach(record => destination.put(record));
+      staging.clear();
+    };
+    request.onerror = () => tx.abort();
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error('No se pudo aplicar la caché actualizada.'));
+    tx.onabort = () => reject(tx.error || new Error('Se canceló la actualización de la caché.'));
+  });
+}
+
+function crmPublishAudioCacheEvent(event) {
+  const payload = { ...event, origin: 'crm', at: Date.now() };
+  try {
+    if (crmAudioCacheChannel) crmAudioCacheChannel.postMessage(payload);
+    else localStorage.setItem(CRM_AUDIO_CACHE_CHANNEL_NAME, JSON.stringify(payload));
+  } catch (_) {}
+}
+
+function crmRefreshAudioViews() {
+  const total = document.getElementById('stat-total');
+  if (total) total.textContent = histAll.length.toLocaleString('es-PE');
+  if (document.getElementById('v-dashboard')?.classList.contains('active')) renderDashboardCharts();
+  if (document.getElementById('v-history')?.classList.contains('active')) filterHist();
+  updateMyProfileStats();
+}
+
+function crmMergeAudioRecords(records, persist = true) {
+  if (!Array.isArray(records) || !records.length) return;
+  const byId = new Map(histAll.map(record => [record.id, record]));
+  records.forEach(record => {
+    const safe = crmNormalizeAudioCacheRecord(record);
+    if (safe.id) byId.set(safe.id, { ...(byId.get(safe.id) || {}), ...safe });
+  });
+  histAll = crmSortAudioRecords(Array.from(byId.values()));
+  if (persist) {
+    crmAudioCachePutMany(records).then(() => crmPublishAudioCacheEvent({ type: 'upsert', records })).catch(error => console.warn('No se pudo guardar el historial local:', error));
+  }
+  crmRefreshAudioViews();
+}
+
+function crmRemoveAudioFromLocalCache(id, publish = true) {
+  if (!id) return;
+  histAll = histAll.filter(record => record.id !== id);
+  crmAudioCacheRemove(id).then(() => {
+    if (publish) crmPublishAudioCacheEvent({ type: 'delete', id });
+  }).catch(error => console.warn('No se pudo quitar el audio de la caché:', error));
+  crmRefreshAudioViews();
+}
+
+async function crmHandleAudioCacheEvent(event) {
+  if (!event) return;
+  if (event.type === 'delete' && event.id) {
+    histAll = histAll.filter(record => record.id !== event.id);
+    crmRefreshAudioViews();
+    return;
+  }
+  if (event.type === 'upsert' && Array.isArray(event.records)) {
+    crmMergeAudioRecords(event.records, false);
+    return;
+  }
+  if (event.type === 'replace') {
+    try {
+      const records = await crmAudioCacheGetAll();
+      histAll = records;
+      crmAudioCacheLoaded = true;
+      crmRefreshAudioViews();
+    } catch (error) {
+      console.warn('No se pudo actualizar la caché compartida:', error);
+    }
+  }
+}
+
+function crmInitAudioCacheEvents() {
+  if ('BroadcastChannel' in window && !crmAudioCacheChannel) {
+    crmAudioCacheChannel = new BroadcastChannel(CRM_AUDIO_CACHE_CHANNEL_NAME);
+    crmAudioCacheChannel.onmessage = event => crmHandleAudioCacheEvent(event.data);
+  }
+  window.addEventListener('storage', event => {
+    if (event.key !== CRM_AUDIO_CACHE_CHANNEL_NAME || !event.newValue) return;
+    try { crmHandleAudioCacheEvent(JSON.parse(event.newValue)); } catch (_) {}
+  });
+}
+
+async function crmDownloadFullAudioCache() {
+  const runSync = async () => {
+    if (await crmAudioCacheGetMeta('initialized')) return crmAudioCacheGetAll();
+    await crmAudioCacheClearStaging();
+    let cursor = null;
+    let total = 0;
+    const batchSize = 400;
+    const docIdField = firebase.firestore.FieldPath.documentId();
+    while (true) {
+      let query = db.collection('historial_llamadas').orderBy(docIdField).limit(batchSize);
+      if (cursor) query = query.startAfter(cursor);
+      const snapshot = await query.get({ source: 'server' });
+      if (snapshot.empty) break;
+      const records = snapshot.docs.map(doc => crmNormalizeAudioCacheRecord({ ...doc.data(), id: doc.id }));
+      await crmAudioCachePutMany(records, 'staging');
+      total += records.length;
+      cursor = snapshot.docs[snapshot.docs.length - 1];
+      if (total % 2000 === 0) console.info(`Historial inicial sincronizado: ${total} audios`);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      if (snapshot.size < batchSize) break;
+    }
+    await crmAudioCacheCommitStaging();
+    await crmAudioCacheSetMeta('initialized', true);
+    await crmAudioCacheSetMeta('lastFullSyncAt', Date.now());
+    return crmAudioCacheGetAll();
+  };
+  if (navigator.locks && typeof navigator.locks.request === 'function') {
+    return navigator.locks.request(`${CRM_AUDIO_CACHE_DB_NAME}_sync`, { mode: 'exclusive' }, runSync);
+  }
+  return runSync();
+}
+
+async function crmLoadAudioCache() {
+  if (crmAudioCacheLoaded) return;
+  if (crmAudioCacheLoadPromise) return crmAudioCacheLoadPromise;
+  crmAudioCacheLoadPromise = (async () => {
+    try {
+      let records = await crmAudioCacheGetAll();
+      const initialized = await crmAudioCacheGetMeta('initialized');
+      if (!initialized) {
+        showToast('Preparando el historial completo por primera vez…', '☁️');
+        records = await crmDownloadFullAudioCache();
+      }
+      histAll = crmSortAudioRecords(records);
+      crmAudioCacheLoaded = true;
+      crmRefreshAudioViews();
+      crmPublishAudioCacheEvent({ type: 'replace' });
+    } catch (error) {
+      console.error('Error preparando caché del historial:', error);
+      showToast('No se pudo abrir el historial local. Revisa el almacenamiento del navegador.', '⚠️');
+    } finally {
+      crmAudioCacheLoadPromise = null;
+    }
+  })();
+  return crmAudioCacheLoadPromise;
+}
+
+function startRecentAudioListener() {
+  // El histórico completo sale de IndexedDB. Firestore solo mantiene en vivo los últimos 40.
+  return db.collection('historial_llamadas').orderBy('timestamp', 'desc').limit(40).onSnapshot(snapshot => {
+    const records = snapshot.docs.map(doc => crmNormalizeAudioCacheRecord({ ...doc.data(), id: doc.id }));
+    const newIds = new Set(snapshot.docs.map(doc => doc.id));
+    const oldestCurrent = records.length ? Math.min(...records.map(crmAudioSortTime)) : Infinity;
+
+    // Los documentos que salen por el límite no se borran de la caché histórica.
+    snapshot.docChanges().forEach(change => {
+      if (change.type !== 'removed') return;
+      const cached = histAll.find(record => record.id === change.doc.id);
+      if (cached && crmAudioSortTime(cached) >= oldestCurrent) {
+        crmRemoveAudioFromLocalCache(change.doc.id);
+      }
+    });
+
+    crmRecentAudioIds = newIds;
+    if (records.length) crmMergeAudioRecords(records, true);
+  }, error => {
+    console.error('Error escuchando los audios recientes:', error);
+    showToast(describeFirebaseError(error, 'No se pudieron sincronizar los audios recientes'), '⚠️');
+  });
+}
+
+crmInitAudioCacheEvents();
+
+function stopMainListeners() {
+  mainFirestoreUnsubs.forEach(unsubscribe => { try { unsubscribe(); } catch (_) {} });
+  mainFirestoreUnsubs = [];
+  mainListenersStarted = false;
+  if (mainPresenceRenderTimer) clearInterval(mainPresenceRenderTimer);
+  mainPresenceRenderTimer = null;
+}
+
 function initListeners() {
-  
-  // 1. EL CHAT GENERAL, DMs, NOTAS DE VOZ, REACCIONES Y COMANDOS ADMIN
-  db.collection('chat_general').orderBy('ts').limitToLast(380).onSnapshot(snap => {
+  if (!db || !CU || mainListenersStarted || document.hidden) return;
+  mainListenersStarted = true;
+  crmLoadAudioCache();
+
+  // El chat sigue conectado en segundo plano para conservar las notificaciones.
+  if (!persistentChatListenerUnsub) {
+  persistentChatListenerUnsub = db.collection('chat_general').orderBy('ts').limitToLast(380).onSnapshot(snap => {
     currentChatMessages = [];
     fallbackReactionsMap = {};
     
@@ -4771,9 +5123,10 @@ function initListeners() {
     console.error('Error escuchando chat_general:', error);
     showToast(describeFirebaseError(error, 'No se pudo conectar el chat'), '⚠️');
   });
+  }
 
   // 2. SOCIAL FEED (MURO): publicaciones enriquecidas y render seguro
-  db.collection('social_feed').orderBy('ts','desc').limit(30).onSnapshot(snap => {
+  const feedListenerUnsub = db.collection('social_feed').orderBy('ts','desc').limit(30).onSnapshot(snap => {
     lastFeedSnapshot = snap;
     if (!document.hidden && document.getElementById('v-feed')?.classList.contains('active')) renderFeedSnapshot(snap);
   }, error => {
@@ -4781,22 +5134,13 @@ function initListeners() {
     const list = document.getElementById('feed-list');
     if (list) list.innerHTML = `<div class="feed-empty"><strong>No se pudo cargar el muro</strong><p>${escapeHTML(describeFirebaseError(error, 'Muro'))}</p></div>`;
   });
+  mainFirestoreUnsubs.push(feedListenerUnsub);
 
-  // 3. DASHBOARD Y METAS
-  db.collection('historial_llamadas').orderBy('timestamp','desc').onSnapshot(snap => {
-    histAll = []; 
-    snap.forEach(doc => { let data = doc.data(); data.id = doc.id; histAll.push(data); });
-    document.getElementById('stat-total').textContent = snap.size;
-    if (document.getElementById('v-dashboard')?.classList.contains('active')) renderDashboardCharts();
-    if (document.getElementById('v-history')?.classList.contains('active')) filterHist();
-    updateMyProfileStats();
-  }, error => {
-    console.error('Error escuchando historial_llamadas:', error);
-    showToast(describeFirebaseError(error, 'No se pudo cargar el historial'), '⚠️');
-  });
+  const recentAudioListenerUnsub = startRecentAudioListener();
+  mainFirestoreUnsubs.push(recentAudioListenerUnsub);
 
   // 4. PRESENCIA DE AGENTES
-  db.collection('presence').onSnapshot(snap => {
+  const presenceListenerUnsub = db.collection('presence').onSnapshot(snap => {
     currentAgents = []; 
     snap.forEach(doc => currentAgents.push({ uid: doc.id, ...doc.data() }));
     populateAdminTargetSelect();
@@ -4806,8 +5150,15 @@ function initListeners() {
     console.error('Error escuchando presence:', error);
     showToast(describeFirebaseError(error, 'No se pudo sincronizar la presencia'), '⚠️');
   });
-  setInterval(() => { renderPresenceUI(); renderChatContacts(); }, 30000);
+  mainFirestoreUnsubs.push(presenceListenerUnsub);
+  if (mainPresenceRenderTimer) clearInterval(mainPresenceRenderTimer);
+  mainPresenceRenderTimer = setInterval(() => { if (!document.hidden) { renderPresenceUI(); renderChatContacts(); } }, 30000);
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopMainListeners();
+  else if (CU && auth && auth.currentUser) initListeners();
+});
 
 function applyAdminConfigToUI() {
   const pinBanner = document.getElementById('global-pinned-banner');
@@ -5424,7 +5775,10 @@ async function saveHistoryEdit() {
 
     // Actualización inmediata de la interfaz; el listener de Firestore confirmará después el estado remoto.
     const localRecord = histAll.find(item => item.id === id);
-    if (localRecord) Object.assign(localRecord, { numeroLlamado, tipoLlamada, tipoDocumento, numeroDocumento });
+    if (localRecord) {
+      Object.assign(localRecord, { numeroLlamado, tipoLlamada, tipoDocumento, numeroDocumento });
+      crmAudioCachePutMany([localRecord]).then(() => crmPublishAudioCacheEvent({ type: 'upsert', records: [localRecord] })).catch(error => console.warn('No se pudo actualizar la caché del audio:', error));
+    }
     closeHistoryEditModal();
     filterHist();
     showToast('Datos de llamada actualizados en Firebase.', '✅');
@@ -5447,6 +5801,10 @@ async function editRecordName(id, currentName) {
         nombre: cleanName,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
+      if (rec) {
+        rec.nombre = cleanName;
+        crmAudioCachePutMany([rec]).then(() => crmPublishAudioCacheEvent({ type: 'upsert', records: [rec] })).catch(error => console.warn('No se pudo actualizar la caché del audio:', error));
+      }
       // Actualiza también los metadatos de descarga (Content-Disposition) en Firebase Storage si existe el archivo
       if (rec && (rec.audioPath || rec.audioUrl) && storage) {
         try {
@@ -5505,6 +5863,7 @@ async function deleteRecord(id) {
       await deleteFirebaseStorageAsset(docData.audioPath, docData.audioUrl);
     }
     await db.collection('historial_llamadas').doc(id).delete();
+    crmRemoveAudioFromLocalCache(id);
     showToast('Audio y registro eliminados de Firebase', '🗑️');
   } catch (e) {
     console.error(e);
