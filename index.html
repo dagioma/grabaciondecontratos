@@ -1221,32 +1221,6 @@ body.light-mode .xmas-flake {
   font-size: 13px;
   font-weight: 650;
 }
-.history-load-more-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  margin: 18px 0 6px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-}
-.history-load-more-wrap[hidden] { display: none !important; }
-.history-load-more-info {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.5;
-  text-align: center;
-  font-weight: 650;
-}
-.history-load-more-btn {
-  min-width: 190px;
-  min-height: 40px;
-  width: auto;
-}
 @media (max-width: 1180px) {
   .history-record-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -1475,9 +1449,6 @@ body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:
 .history-record-footer { margin-top: 7px; padding-top: 7px; gap: 8px; }
 .history-record-actions { gap: 5px; }
 .history-record-actions .btn-dl-mini, .history-audio-link { min-height: 27px; padding: 5px 8px; font-size: 10px; }
-.history-load-more-wrap { margin: 10px 0 2px; padding: 8px; border-radius: 9px; background: transparent; border-style: dashed; }
-.history-load-more-info { font-size: 10px; }
-.history-auto-sentinel { width: 100%; height: 3px; pointer-events: none; }
 @media (max-width: 1180px) {
   .history-record-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -1945,10 +1916,6 @@ body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:
             <div class="history-empty">Cargando registros del mes…</div>
           </div>
 
-          <div id="hist-load-more-wrap" class="history-load-more-wrap" hidden>
-            <div id="hist-load-more-info" class="history-load-more-info" aria-live="polite"></div>
-          </div>
-          <div id="hist-auto-sentinel" class="history-auto-sentinel" aria-hidden="true"></div>
         </section>
       </div>
 
@@ -2734,13 +2701,10 @@ initTheme();
 // ==========================================
 let db, storage, auth;
 let CU = null, CUP = {}, histAll = [];
-// Audios del Mes: renderizado por páginas; la búsqueda siempre filtra el conjunto mensual completo.
-const HISTORY_PAGE_SIZE = 50;
+// Audios del Mes: todos los registros del mes se muestran automáticamente.
+// El renderizado por bloques evita bloquear el navegador cuando hay muchos audios.
 let filteredMonthlyHistory = [];
-let historyVisibleLimit = HISTORY_PAGE_SIZE;
-let historyRenderedCount = 0;
-let historyAutoObserver = null;
-let historyAutoLoading = false;
+let historyRenderToken = 0;
 let dailyChart = null; 
 let trendChart = null; 
 let currentAgents = []; 
@@ -3727,7 +3691,6 @@ function goto(viewId, element) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   const target = document.getElementById('v-' + viewId);
   if(target) target.classList.add('active');
-  if (viewId === 'history') setupHistoryAutoLoad();
   
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   const navEl = element || document.getElementById('nav-' + viewId) || (viewId === 'admin' ? document.getElementById('nav-item-admin') : null);
@@ -5393,49 +5356,27 @@ function getAudiosDelMes() {
   return histAll.filter(h => h.fecha && h.fecha.split(' ')[0].split('/')[1] === currMonthStr);
 }
 
-function renderAuditoria(arr, append = false) {
+function renderAuditoria(arr) {
   const list = document.getElementById('hist-list');
   const count = document.getElementById('hist-count');
-  const moreWrap = document.getElementById('hist-load-more-wrap');
-  const moreInfo = document.getElementById('hist-load-more-info');
   if (!list) return;
 
   const records = Array.isArray(arr) ? arr : [];
   const total = records.length;
-  const shownBefore = append ? historyRenderedCount : 0;
-  const targetCount = Math.min(historyVisibleLimit, total);
-  const visibleArr = records.slice(shownBefore, targetCount);
-  const visibleCount = targetCount;
-  const remaining = Math.max(0, total - visibleCount);
+
+  // Invalida cualquier renderizado anterior (por ejemplo, al escribir otra búsqueda).
+  const renderToken = ++historyRenderToken;
 
   if (count) {
-    count.textContent = total > visibleCount
-      ? `${visibleCount.toLocaleString('es-PE')} de ${total.toLocaleString('es-PE')} audios`
-      : `${total.toLocaleString('es-PE')} ${total === 1 ? 'audio' : 'audios'}`;
+    count.textContent = `${total.toLocaleString('es-PE')} ${total === 1 ? 'audio' : 'audios'}`;
   }
 
-  if (moreWrap) {
-    moreWrap.hidden = total === 0;
-    if (moreInfo) {
-      moreInfo.textContent = remaining > 0
-        ? `Mostrando ${visibleCount.toLocaleString('es-PE')} de ${total.toLocaleString('es-PE')}. Desplázate hacia abajo para seguir cargando automáticamente.`
-        : `Vista completa: ${total.toLocaleString('es-PE')} audios del mes.`;
-    }
-  }
+  list.replaceChildren();
 
   if (!total) {
     list.innerHTML = '<div class="history-empty">No hay audios que coincidan con la búsqueda de este mes.</div>';
-    historyRenderedCount = 0;
-    setupHistoryAutoLoad();
     return;
   }
-
-  if (!append) {
-    list.replaceChildren();
-    historyRenderedCount = 0;
-  }
-
-  const fragment = document.createDocumentFragment();
 
   const addMeta = (grid, label, value, valueClass = '') => {
     const item = document.createElement('div');
@@ -5451,125 +5392,124 @@ function renderAuditoria(arr, append = false) {
     grid.appendChild(item);
   };
 
-  visibleArr.forEach(h => {
-    const record = document.createElement('article');
-    record.className = 'history-record';
+  // No hay botón ni carga al desplazarse: todos los registros se van incorporando
+  // automáticamente en bloques pequeños para mantener fluida la interfaz.
+  const batchSize = document.body.classList.contains('performance-lite') ? 60 : 100;
+  let index = 0;
 
-    const head = document.createElement('div');
-    head.className = 'history-record-head';
-    const titleWrap = document.createElement('div');
-    titleWrap.className = 'history-record-title-wrap';
-    const title = document.createElement('h3');
-    title.className = 'history-record-title';
-    title.textContent = h.nombre || 'Sin referencia';
-    const date = document.createElement('div');
-    date.className = 'history-record-date';
-    date.textContent = h.fecha || 'Sin fecha';
-    titleWrap.append(title, date);
+  const appendNextBatch = () => {
+    if (renderToken !== historyRenderToken) return;
 
-    const agent = document.createElement('button');
-    agent.type = 'button';
-    agent.className = 'history-agent';
-    agent.textContent = h.agente || 'Sin agente';
-    agent.title = 'Ver perfil del agente';
-    agent.addEventListener('click', () => openUserProfile(findUidByName(h.agente) || '', h.agente || 'Agente'));
-    head.append(titleWrap, agent);
-    record.appendChild(head);
+    const fragment = document.createDocumentFragment();
+    const batchEnd = Math.min(index + batchSize, total);
 
-    const grid = document.createElement('div');
-    grid.className = 'history-record-grid';
-    addMeta(grid, 'Número llamado', h.numeroLlamado || '—');
+    for (; index < batchEnd; index++) {
+      const h = records[index];
+      const record = document.createElement('article');
+      record.className = 'history-record';
 
-    const callType = document.createElement('span');
-    if (h.tipoLlamada === 'whatsapp') {
-      callType.className = 'history-call-type-whatsapp';
-      callType.textContent = 'WhatsApp';
-    } else if (h.tipoLlamada === 'directa') {
-      callType.className = 'history-call-type-direct';
-      callType.textContent = 'Llamada directa';
-    } else {
-      callType.className = 'tag';
-      callType.textContent = 'Sin especificar';
+      const head = document.createElement('div');
+      head.className = 'history-record-head';
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'history-record-title-wrap';
+      const title = document.createElement('h3');
+      title.className = 'history-record-title';
+      title.textContent = h.nombre || 'Sin referencia';
+      const date = document.createElement('div');
+      date.className = 'history-record-date';
+      date.textContent = h.fecha || 'Sin fecha';
+      titleWrap.append(title, date);
+
+      const agent = document.createElement('button');
+      agent.type = 'button';
+      agent.className = 'history-agent';
+      agent.textContent = h.agente || 'Sin agente';
+      agent.title = 'Ver perfil del agente';
+      agent.addEventListener('click', () => openUserProfile(findUidByName(h.agente) || '', h.agente || 'Agente'));
+      head.append(titleWrap, agent);
+      record.appendChild(head);
+
+      const grid = document.createElement('div');
+      grid.className = 'history-record-grid';
+      addMeta(grid, 'Número llamado', h.numeroLlamado || '—');
+
+      const callType = document.createElement('span');
+      if (h.tipoLlamada === 'whatsapp') {
+        callType.className = 'history-call-type-whatsapp';
+        callType.textContent = 'WhatsApp';
+      } else if (h.tipoLlamada === 'directa') {
+        callType.className = 'history-call-type-direct';
+        callType.textContent = 'Llamada directa';
+      } else {
+        callType.className = 'tag';
+        callType.textContent = 'Sin especificar';
+      }
+      addMeta(grid, 'Tipo de llamada', callType);
+      addMeta(grid, 'Tipo documento', h.tipoDocumento || '—');
+      addMeta(grid, 'N.º documento', h.numeroDocumento || '—');
+      addMeta(grid, 'Duración', h.duracion || '00:00');
+      record.appendChild(grid);
+
+      const footer = document.createElement('div');
+      footer.className = 'history-record-footer';
+      const audioArea = document.createElement('div');
+      if (h.audioUrl) {
+        const link = document.createElement('a');
+        link.href = h.audioUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.className = 'btn-dl-mini history-audio-link';
+        link.textContent = '⬇ Abrir audio';
+        audioArea.appendChild(link);
+      } else {
+        const noAudio = document.createElement('span');
+        noAudio.textContent = 'Audio no disponible';
+        noAudio.style.cssText = 'color:var(--muted2);font-size:11px;font-weight:650;';
+        audioArea.appendChild(noAudio);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'history-record-actions';
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn-dl-mini';
+      editBtn.textContent = '✏️ Editar referencia';
+      editBtn.title = 'Editar referencia';
+      editBtn.addEventListener('click', () => editRecordName(h.id, h.nombre || ''));
+
+      const editDataBtn = document.createElement('button');
+      editDataBtn.type = 'button';
+      editDataBtn.className = 'btn-dl-mini';
+      editDataBtn.textContent = '📝 Editar datos';
+      editDataBtn.title = 'Editar número llamado, tipo de llamada y documento';
+      editDataBtn.addEventListener('click', () => openHistoryEditModal(h.id));
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'btn-dl-mini';
+      deleteBtn.style.cssText = 'background:rgba(239,68,68,0.14);color:var(--danger);border-color:rgba(239,68,68,0.35);';
+      deleteBtn.textContent = '🗑️ Eliminar';
+      deleteBtn.title = 'Eliminar registro';
+      deleteBtn.addEventListener('click', () => deleteRecord(h.id));
+      actions.append(editBtn, editDataBtn, deleteBtn);
+
+      footer.append(audioArea, actions);
+      record.appendChild(footer);
+      fragment.appendChild(record);
     }
-    addMeta(grid, 'Tipo de llamada', callType);
-    addMeta(grid, 'Tipo documento', h.tipoDocumento || '—');
-    addMeta(grid, 'N.º documento', h.numeroDocumento || '—');
-    addMeta(grid, 'Duración', h.duracion || '00:00');
-    record.appendChild(grid);
 
-    const footer = document.createElement('div');
-    footer.className = 'history-record-footer';
-    const audioArea = document.createElement('div');
-    if (h.audioUrl) {
-      const link = document.createElement('a');
-      link.href = h.audioUrl;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.className = 'btn-dl-mini history-audio-link';
-      link.textContent = '⬇ Abrir audio';
-      audioArea.appendChild(link);
-    } else {
-      const noAudio = document.createElement('span');
-      noAudio.textContent = 'Audio no disponible';
-      noAudio.style.cssText = 'color:var(--muted2);font-size:11px;font-weight:650;';
-      audioArea.appendChild(noAudio);
+    list.appendChild(fragment);
+
+    if (index < total) {
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(appendNextBatch);
+      } else {
+        window.setTimeout(appendNextBatch, 0);
+      }
     }
+  };
 
-    const actions = document.createElement('div');
-    actions.className = 'history-record-actions';
-    const editBtn = document.createElement('button');
-    editBtn.type = 'button';
-    editBtn.className = 'btn-dl-mini';
-    editBtn.textContent = '✏️ Editar referencia';
-    editBtn.title = 'Editar referencia';
-    editBtn.addEventListener('click', () => editRecordName(h.id, h.nombre || ''));
-
-    const editDataBtn = document.createElement('button');
-    editDataBtn.type = 'button';
-    editDataBtn.className = 'btn-dl-mini';
-    editDataBtn.textContent = '📝 Editar datos';
-    editDataBtn.title = 'Editar número llamado, tipo de llamada y documento';
-    editDataBtn.addEventListener('click', () => openHistoryEditModal(h.id));
-
-    const deleteBtn = document.createElement('button');
-    deleteBtn.type = 'button';
-    deleteBtn.className = 'btn-dl-mini';
-    deleteBtn.style.cssText = 'background:rgba(239,68,68,0.14);color:var(--danger);border-color:rgba(239,68,68,0.35);';
-    deleteBtn.textContent = '🗑️ Eliminar';
-    deleteBtn.title = 'Eliminar registro';
-    deleteBtn.addEventListener('click', () => deleteRecord(h.id));
-    actions.append(editBtn, editDataBtn, deleteBtn);
-
-    footer.append(audioArea, actions);
-    record.appendChild(footer);
-    fragment.appendChild(record);
-  });
-
-  list.appendChild(fragment);
-  historyRenderedCount = targetCount;
-  setupHistoryAutoLoad();
-}
-
-function loadMoreHistory() {
-  if (historyAutoLoading || historyVisibleLimit >= filteredMonthlyHistory.length) return;
-  historyAutoLoading = true;
-  const nextLimit = Math.min(historyVisibleLimit + HISTORY_PAGE_SIZE, filteredMonthlyHistory.length);
-  historyVisibleLimit = nextLimit;
-  renderAuditoria(filteredMonthlyHistory, true);
-  historyAutoLoading = false;
-}
-
-function setupHistoryAutoLoad() {
-  const root = document.getElementById('v-history');
-  const sentinel = document.getElementById('hist-auto-sentinel');
-  if (!root || !sentinel || !('IntersectionObserver' in window)) return;
-  if (historyAutoObserver) historyAutoObserver.disconnect();
-  historyAutoObserver = new IntersectionObserver(entries => {
-    if (!entries.some(entry => entry.isIntersecting)) return;
-    if (!root.classList.contains('active') || historyAutoLoading) return;
-    if (historyVisibleLimit < filteredMonthlyHistory.length) loadMoreHistory();
-  }, { root, rootMargin: '520px 0px', threshold: 0 });
-  historyAutoObserver.observe(sentinel);
+  appendNextBatch();
 }
 
 let historyEditingRecordId = '';
@@ -5701,10 +5641,7 @@ function filterHist() {
     ? monthAudios.filter(h => `${h.nombre || ''} ${h.agente || ''} ${h.fecha || ''} ${h.numeroLlamado || ''} ${h.tipoLlamada || ''} ${h.tipoDocumento || ''} ${h.numeroDocumento || ''}`.toLocaleLowerCase('es').includes(q))
     : monthAudios;
 
-  // Cada búsqueda empieza desde la primera página; el resultado buscado puede venir
-  // de cualquier posición del conjunto mensual completo.
-  historyVisibleLimit = Math.min(HISTORY_PAGE_SIZE, filteredMonthlyHistory.length);
-  historyRenderedCount = 0;
+  // La búsqueda se aplica al conjunto mensual completo y muestra todos los resultados.
   renderAuditoria(filteredMonthlyHistory);
 }
 
