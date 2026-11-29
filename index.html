@@ -2555,7 +2555,10 @@ let historyRenderToken = 0;
 let dailyChart = null; 
 let trendChart = null; 
 let currentAgents = []; 
-let heartbeatTimer = null; 
+let onlinePresenceByUid = new Map();
+let heartbeatTimer = null;
+const PRESENCE_HEARTBEAT_MS = 90000; // 90 s: menos escrituras que el intervalo anterior de 25 s.
+const PRESENCE_FRESH_MS = 210000; // 3 min 30 s: tolera dos latidos perdidos.
 let mainFirestoreUnsubs = [];
 let persistentChatListenerUnsub = null;
 let mainListenersStarted = false;
@@ -2580,8 +2583,18 @@ let avatarCropOffsetY = 0;
 let avatarCropPointer = null;
 let lastFeedSnapshot = null;
 let firebaseInitError = null;
-let currentChatMessages = []; 
-let fallbackReactionsMap = {}; 
+let currentChatMessages = [];
+let fallbackReactionsMap = {};
+// Escucha en vivo acotada: no descarga 380 mensajes en cada apertura.
+const CHAT_LIVE_WINDOW = 50;
+const CHAT_HISTORY_PAGE_SIZE = 50;
+let chatDocsCache = new Map();
+let chatManuallyLoadedIds = new Set();
+let chatPaginationCursor = null;
+let chatHasMoreHistory = false;
+let chatHistoryLoading = false;
+let chatLiveListenerInitialized = false;
+
 let myCurrentStatus = 'offline'; 
 
 // Variables para Chat Privado (DM), Notificaciones y Ordenamiento
@@ -2608,9 +2621,34 @@ let adminConfigState = {
   customMetas: { MARCO: 250, MARIETTE: 170, DANIELA: 170, EDU: 170, FRANCO: 55 },
   bannedUsers: {}
 };
+try {
+  const cachedAdminConfig = JSON.parse(localStorage.getItem('crm_admin_config_cache_v1') || 'null');
+  if (cachedAdminConfig && typeof cachedAdminConfig === 'object') adminConfigState = { ...adminConfigState, ...cachedAdminConfig };
+} catch (_) {}
 
 function isAdminUser() {
   return Boolean(CUP && CUP.name && CUP.name.toLowerCase() === 'admin');
+}
+
+// La interfaz necesita mostrar también a quienes están desconectados.
+// Firestore solo escucha documentos online=true; los perfiles completan la lista offline.
+function rebuildCurrentAgentsFromPresence() {
+  const merged = new Map();
+  Object.entries(allProfilesCache || {}).forEach(([uid, profile]) => {
+    const active = onlinePresenceByUid.get(uid) || null;
+    merged.set(uid, {
+      uid,
+      ...(active || {}),
+      name: (active && active.name) || (profile && profile.name) || 'Agente',
+      online: Boolean(active && active.online === true),
+      status: (active && active.status) || 'offline',
+      lastSeen: (active && Number(active.lastSeen)) || 0
+    });
+  });
+  onlinePresenceByUid.forEach((presence, uid) => {
+    if (!merged.has(uid)) merged.set(uid, { uid, ...presence });
+  });
+  currentAgents = Array.from(merged.values());
 }
 
 // Catálogo ampliado de Emojis por Categorías
@@ -2694,6 +2732,16 @@ try {
   storage = defaultApp.storage();
   auth = defaultApp.auth();
   if (!db || !storage || !auth) throw new Error('Firebase no inicializó todos los servicios requeridos.');
+
+  // Persiste la caché del SDK y coordina pestañas del mismo navegador.
+  // Esto ayuda a reutilizar datos ya descargados; el primer acceso aún lee desde servidor.
+  if (typeof db.enablePersistence === 'function') {
+    db.enablePersistence({ synchronizeTabs: true }).catch(error => {
+      if (error && error.code !== 'failed-precondition' && error.code !== 'unimplemented') {
+        console.warn('No se pudo activar la persistencia local de Firestore:', error);
+      }
+    });
+  }
 } catch(e) {
   firebaseInitError = e;
   console.error(e);
@@ -2901,6 +2949,7 @@ auth.onAuthStateChanged(async (user) => {
       });
       allProfilesCache = nextProfiles;
       if (CU && myProfile && !allProfilesCache[CU.uid]) allProfilesCache[CU.uid] = { ...myProfile };
+      rebuildCurrentAgentsFromPresence();
 
       // Si una versión anterior guardó una ruta de Storage en avatarUrl,
       // recuperar una URL de descarga válida para que todos vean la foto.
@@ -3020,7 +3069,7 @@ function updatePresence(force = false) {
 
   if (heartbeatTimer) clearInterval(heartbeatTimer);
   if (force) sendHeartbeat();
-  heartbeatTimer = setInterval(sendHeartbeat, 25000);
+  heartbeatTimer = setInterval(sendHeartbeat, PRESENCE_HEARTBEAT_MS);
 }
 
 // ==========================================
@@ -3456,7 +3505,7 @@ function openUserProfile(uid, fallbackName = 'Agente') {
   const now = Date.now();
   const pres = currentAgents.find(a => (targetUid && a.uid === targetUid) || (a.name && a.name.toUpperCase() === displayName.toUpperCase()));
   let finalStatus = 'offline';
-  if (pres && (now - (pres.lastSeen || 0) < 60000)) {
+  if (pres && (now - (pres.lastSeen || 0) < PRESENCE_FRESH_MS)) {
     finalStatus = pres.status || (pres.online ? 'online' : 'offline');
   }
 
@@ -3884,7 +3933,9 @@ function listenAdminMicMonitorAgents() {
   micAdminRefreshTimer = setInterval(paintAdminMicMonitorAgents, 15000);
   const label = document.getElementById('admin-mic-monitor-status-label');
   if (label) label.textContent = 'Conectando con agentes…';
-  micAdminAgentsUnsub = db.collection('monitoreo_microfono').onSnapshot(snapshot => {
+  micAdminAgentsUnsub = db.collection('monitoreo_microfono')
+    .where('status', 'in', ['recording', 'paused'])
+    .onSnapshot(snapshot => {
     renderAdminMicMonitorAgents(snapshot);
     if (label) label.textContent = 'Actualización en tiempo real';
   }, error => {
@@ -4283,10 +4334,20 @@ function watchVoiceCallDocument(session) {
 function initVoiceCalling() {
   if (!CU || !db) return;
   if (voiceIncomingUnsub) voiceIncomingUnsub();
-  voiceIncomingUnsub = voiceCallCollection().where('calleeUid', '==', CU.uid).onSnapshot(snapshot => {
+  voiceIncomingUnsub = voiceCallCollection()
+    .where('calleeUid', '==', CU.uid)
+    .where('status', '==', 'ringing')
+    .onSnapshot(snapshot => {
     snapshot.docChanges().forEach(change => {
       const doc = change.doc;
       const data = doc.data() || {};
+      if (change.type === 'removed') {
+        if (voiceIncomingCall && voiceIncomingCall.id === doc.id) {
+          voiceIncomingCall = null;
+          if (!voiceCallSession) hideVoiceCallPanel();
+        }
+        return;
+      }
       if (data.status === 'ringing' && data.offer) {
         const ageMs = data.clientCreatedAt ? Date.now() - Number(data.clientCreatedAt) : 0;
         if (ageMs > 60000) {
@@ -5006,6 +5067,213 @@ function startRecentAudioListener() {
 
 crmInitAudioCacheEvents();
 
+function getChatDocSortTime(doc) {
+  const data = doc && typeof doc.data === 'function' ? (doc.data() || {}) : (doc || {});
+  const ts = data.ts;
+  if (ts && typeof ts.toMillis === 'function') return ts.toMillis();
+  if (ts && typeof ts.toDate === 'function') return ts.toDate().getTime();
+  if (Number.isFinite(data.client_ts)) return Number(data.client_ts);
+  return 0;
+}
+
+function rebuildChatStateFromCache() {
+  const docs = Array.from(chatDocsCache.values()).sort((a, b) => {
+    const delta = getChatDocSortTime(a) - getChatDocSortTime(b);
+    return delta || String(a.id).localeCompare(String(b.id));
+  });
+
+  const nextMessages = [];
+  const nextReactions = {};
+  let seqIndex = 0;
+  let nextConfig = { ...adminConfigState };
+  let foundConfig = false;
+
+  docs.forEach(doc => {
+    const data = doc.data() || {};
+    if (data.type === 'sys_reaction') {
+      const targetId = data.targetMsgId;
+      const emoji = data.emoji;
+      const reactionUid = data.uid;
+      if (targetId && emoji && reactionUid) {
+        if (!nextReactions[targetId]) nextReactions[targetId] = {};
+        if (!nextReactions[targetId][emoji]) nextReactions[targetId][emoji] = [];
+        const list = nextReactions[targetId][emoji];
+        const index = list.indexOf(reactionUid);
+        if (index > -1) list.splice(index, 1);
+        else list.push(reactionUid);
+      }
+    } else if (data.type === 'sys_config') {
+      foundConfig = true;
+      if (typeof data.chatLocked === 'boolean') nextConfig.chatLocked = data.chatLocked;
+      if (typeof data.pinnedBanner === 'string') nextConfig.pinnedBanner = data.pinnedBanner;
+      if (typeof data.adminStealth === 'boolean') nextConfig.adminStealth = data.adminStealth;
+      if (typeof data.feedLocked === 'boolean') nextConfig.feedLocked = data.feedLocked;
+      if (data.customMetas && typeof data.customMetas === 'object') nextConfig.customMetas = { ...data.customMetas };
+      if (data.bannedUsers && typeof data.bannedUsers === 'object') nextConfig.bannedUsers = { ...data.bannedUsers };
+    } else if (!data.type || !data.type.startsWith('sys_')) {
+      nextMessages.push({ id: doc.id, _seq: ++seqIndex, ...data });
+    }
+  });
+
+  currentChatMessages = nextMessages;
+  fallbackReactionsMap = nextReactions;
+  if (foundConfig) {
+    adminConfigState = nextConfig;
+    try { localStorage.setItem('crm_admin_config_cache_v1', JSON.stringify(adminConfigState)); } catch (_) {}
+  }
+}
+
+function processIncomingChatDocument(doc) {
+  const data = doc.data() || {};
+  const isRecent = data.client_ts && (Date.now() - Number(data.client_ts) < 15000);
+
+  // Comandos efímeros del administrador.
+  if (data.type && data.type.startsWith('sys_')) {
+    if (isRecent && isTargetedToMe(data.targetAgentUid)) {
+      if (data.type === 'sys_alert') {
+        playAdminAlarmSiren();
+        triggerMegaAlert(data.text);
+      } else if (data.type === 'sys_celebration') {
+        triggerConfetti();
+      } else if (data.type === 'sys_nudge') {
+        triggerScreenShake(data.text);
+      } else if (data.type === 'sys_force_online' && !isAdminUser()) {
+        changeMyStatus('online');
+        showToast('El Administrador activó tu turno (Disponible)', '🟢');
+      } else if (data.type === 'sys_force_offline' && !isAdminUser()) {
+        changeMyStatus('offline');
+        showToast('El Administrador pausó tu turno', '⏸️');
+      } else if (data.type === 'sys_force_goto' && data.viewId && !isAdminUser()) {
+        goto(data.viewId);
+        showToast(`El Administrador movió tu vista a ${data.viewId.toUpperCase()}`, '🚀');
+      } else if (data.type === 'sys_force_kick' && !isAdminUser()) {
+        showToast('Sesión finalizada por el Administrador', '🥾');
+        setTimeout(() => doLogout(), 1000);
+      } else if (data.type === 'sys_yt_play' && data.videoId) {
+        goto('music');
+        playYouTubeVideo(data.videoId);
+        showToast('🎵 El Admin puso música para el equipo', '🎧');
+      } else if (data.type === 'sys_yt_stop') {
+        stopYouTubeVideo(true);
+        showToast('🔇 El Admin detuvo la música de YouTube', '⏹️');
+      }
+    }
+    return;
+  }
+
+  // Notificaciones de mensajes generales y privados; el listener permanece ligero.
+  if (!initialChatLoadDone || !CU || data.uid === CU.uid) return;
+  const isChatViewActive = Boolean(document.getElementById('v-chat')?.classList.contains('active'));
+  if (data.targetUid === CU.uid) {
+    if (!isChatViewActive || activeChatChannel !== data.uid || document.hidden) {
+      unreadDMs[data.uid] = (unreadDMs[data.uid] || 0) + 1;
+      updateGlobalChatBadge();
+    }
+    triggerIncomingMessageNotification(data);
+  } else if (!data.targetUid) {
+    if (!isChatViewActive || activeChatChannel !== 'general' || document.hidden) {
+      unreadDMs.general = (unreadDMs.general || 0) + 1;
+      updateGlobalChatBadge();
+      triggerIncomingMessageNotification(data);
+    }
+  }
+}
+
+function startPersistentChatListener() {
+  if (!db || !CU || persistentChatListenerUnsub) return;
+
+  // Solo los 50 mensajes más recientes se mantienen en tiempo real.
+  // Los anteriores se obtienen por páginas de 50 cuando el usuario lo solicita.
+  persistentChatListenerUnsub = db.collection('chat_general')
+    .orderBy('ts', 'desc')
+    .limit(CHAT_LIVE_WINDOW)
+    .onSnapshot(snapshot => {
+      const firstSnapshot = !chatLiveListenerInitialized;
+
+      snapshot.docChanges().forEach(change => {
+        if (change.type === 'added' && !firstSnapshot) {
+          processIncomingChatDocument(change.doc);
+        }
+      });
+
+      const liveIds = new Set(snapshot.docs.map(doc => doc.id));
+      snapshot.docs.forEach(doc => chatDocsCache.set(doc.id, doc));
+
+      // Antes de paginar, la memoria se limita a la ventana en vivo.
+      // Una vez que el usuario carga páginas antiguas, conservamos los bloques ya vistos
+      // para que los mensajes nuevos no creen huecos en la conversación mientras lee.
+      if (!chatManuallyLoadedIds.size) {
+        Array.from(chatDocsCache.keys()).forEach(id => {
+          if (!liveIds.has(id)) chatDocsCache.delete(id);
+        });
+      }
+
+      if (!chatManuallyLoadedIds.size) {
+        chatPaginationCursor = snapshot.docs.length ? snapshot.docs[snapshot.docs.length - 1] : null;
+        chatHasMoreHistory = snapshot.size === CHAT_LIVE_WINDOW;
+      }
+
+      rebuildChatStateFromCache();
+      chatLiveListenerInitialized = true;
+      initialChatLoadDone = true;
+      applyAdminConfigToUI();
+      renderChatContacts();
+      renderChatMessages();
+    }, error => {
+      console.error('Error escuchando chat_general:', error);
+      showToast(describeFirebaseError(error, 'No se pudo conectar el chat'), '⚠️');
+    });
+}
+
+async function loadOlderChatMessages() {
+  if (!db || !chatPaginationCursor || !chatHasMoreHistory || chatHistoryLoading) return;
+  const box = document.getElementById('chat-msgs');
+  if (!box) return;
+
+  const oldHeight = box.scrollHeight;
+  const oldTop = box.scrollTop;
+  chatHistoryLoading = true;
+  const button = box.querySelector('#chat-load-older-btn');
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'Cargando mensajes…';
+  }
+
+  try {
+    const snapshot = await db.collection('chat_general')
+      .orderBy('ts', 'desc')
+      .startAfter(chatPaginationCursor)
+      .limit(CHAT_HISTORY_PAGE_SIZE)
+      .get({ source: 'server' });
+
+    snapshot.docs.forEach(doc => {
+      chatDocsCache.set(doc.id, doc);
+      chatManuallyLoadedIds.add(doc.id);
+    });
+    if (snapshot.docs.length) chatPaginationCursor = snapshot.docs[snapshot.docs.length - 1];
+    chatHasMoreHistory = snapshot.size === CHAT_HISTORY_PAGE_SIZE;
+
+    rebuildChatStateFromCache();
+    applyAdminConfigToUI();
+    renderChatContacts();
+    renderChatMessages();
+
+    requestAnimationFrame(() => {
+      box.scrollTop = oldTop + (box.scrollHeight - oldHeight);
+    });
+  } catch (error) {
+    console.error('Error cargando mensajes anteriores:', error);
+    showToast(describeFirebaseError(error, 'No se pudieron cargar mensajes anteriores'), '⚠️');
+  } finally {
+    chatHistoryLoading = false;
+    const currentButton = box.querySelector('#chat-load-older-btn');
+    if (currentButton) {
+      currentButton.disabled = false;
+      currentButton.textContent = 'Cargar 50 mensajes anteriores';
+    }
+  }
+}
+
 function stopMainListeners() {
   mainFirestoreUnsubs.forEach(unsubscribe => { try { unsubscribe(); } catch (_) {} });
   mainFirestoreUnsubs = [];
@@ -5019,111 +5287,9 @@ function initListeners() {
   mainListenersStarted = true;
   crmLoadAudioCache();
 
-  // El chat sigue conectado en segundo plano para conservar las notificaciones.
-  if (!persistentChatListenerUnsub) {
-  persistentChatListenerUnsub = db.collection('chat_general').orderBy('ts').limitToLast(380).onSnapshot(snap => {
-    currentChatMessages = [];
-    fallbackReactionsMap = {};
-    
-    snap.docChanges().forEach(change => {
-      if (change.type === 'added') {
-        const data = change.doc.data();
-        const isRecent = data.client_ts && (Date.now() - data.client_ts < 15000);
-        
-        // Procesar Comandos Efímeros del Admin en Tiempo Real
-        if (data.type && data.type.startsWith('sys_')) {
-          if (isRecent && isTargetedToMe(data.targetAgentUid)) {
-            if (data.type === 'sys_alert') {
-              playAdminAlarmSiren();
-              triggerMegaAlert(data.text);
-            } else if (data.type === 'sys_celebration') {
-              triggerConfetti();
-            } else if (data.type === 'sys_nudge') {
-              triggerScreenShake(data.text);
-            } else if (data.type === 'sys_force_online' && !isAdminUser()) {
-              changeMyStatus('online');
-              showToast("El Administrador activó tu turno (Disponible)", "🟢");
-            } else if (data.type === 'sys_force_offline' && !isAdminUser()) {
-              changeMyStatus('offline');
-              showToast("El Administrador pausó tu turno", "⏸️");
-            } else if (data.type === 'sys_force_goto' && data.viewId && !isAdminUser()) {
-              goto(data.viewId);
-              showToast(`El Administrador movió tu vista a ${data.viewId.toUpperCase()}`, "🚀");
-            } else if (data.type === 'sys_force_kick' && !isAdminUser()) {
-              showToast("Sesión finalizada por el Administrador", "🥾");
-              setTimeout(() => doLogout(), 1000);
-            } else if (data.type === 'sys_yt_play' && data.videoId) {
-              goto('music');
-              playYouTubeVideo(data.videoId);
-              showToast("🎵 El Admin puso música para el equipo", "🎧");
-            } else if (data.type === 'sys_yt_stop') {
-              stopYouTubeVideo(true);
-              showToast("🔇 El Admin detuvo la música de YouTube", "⏹️");
-            }
-          }
-          return;
-        }
-
-        // Notificaciones normales de mensajes
-        if (initialChatLoadDone && data.uid !== CU.uid) {
-          const isChatViewActive = document.getElementById('v-chat').classList.contains('active');
-          
-          if (data.targetUid === CU.uid) {
-            if (!isChatViewActive || activeChatChannel !== data.uid || document.hidden) {
-              unreadDMs[data.uid] = (unreadDMs[data.uid] || 0) + 1;
-              updateGlobalChatBadge();
-            }
-            triggerIncomingMessageNotification(data);
-          } else if (!data.targetUid) {
-            if (!isChatViewActive || activeChatChannel !== 'general' || document.hidden) {
-              unreadDMs['general'] = (unreadDMs['general'] || 0) + 1;
-              updateGlobalChatBadge();
-              triggerIncomingMessageNotification(data);
-            }
-          }
-        }
-      }
-    });
-
-    let seqIndex = 0;
-    snap.forEach(doc => { 
-      const d = doc.data();
-      if (d.type === 'sys_reaction') {
-        const tId = d.targetMsgId;
-        const em = d.emoji;
-        const rUid = d.uid;
-        if (tId && em && rUid) {
-          if (!fallbackReactionsMap[tId]) fallbackReactionsMap[tId] = {};
-          if (!fallbackReactionsMap[tId][em]) fallbackReactionsMap[tId][em] = [];
-          const idx = fallbackReactionsMap[tId][em].indexOf(rUid);
-          if (idx > -1) fallbackReactionsMap[tId][em].splice(idx, 1);
-          else fallbackReactionsMap[tId][em].push(rUid);
-        }
-      } else if (d.type === 'sys_config') {
-        if (typeof d.chatLocked === 'boolean') adminConfigState.chatLocked = d.chatLocked;
-        if (typeof d.pinnedBanner === 'string') adminConfigState.pinnedBanner = d.pinnedBanner;
-        if (typeof d.adminStealth === 'boolean') adminConfigState.adminStealth = d.adminStealth;
-        if (typeof d.feedLocked === 'boolean') adminConfigState.feedLocked = d.feedLocked;
-        if (d.customMetas && typeof d.customMetas === 'object') {
-          adminConfigState.customMetas = { ...d.customMetas };
-        }
-        if (d.bannedUsers && typeof d.bannedUsers === 'object') {
-          adminConfigState.bannedUsers = { ...d.bannedUsers };
-        }
-      } else if (!d.type || !d.type.startsWith('sys_')) {
-        currentChatMessages.push({ id: doc.id, _seq: ++seqIndex, ...d }); 
-      }
-    });
-    
-    initialChatLoadDone = true;
-    applyAdminConfigToUI();
-    renderChatContacts();
-    renderChatMessages();
-  }, error => {
-    console.error('Error escuchando chat_general:', error);
-    showToast(describeFirebaseError(error, 'No se pudo conectar el chat'), '⚠️');
-  });
-  }
+  // Chat: ventana en vivo reducida a 50 documentos; el historial se pagina bajo demanda.
+  // El listener se conserva para notificaciones aunque la pestaña esté en segundo plano.
+  startPersistentChatListener();
 
   // 2. SOCIAL FEED (MURO): publicaciones enriquecidas y render seguro
   const feedListenerUnsub = db.collection('social_feed').orderBy('ts','desc').limit(30).onSnapshot(snap => {
@@ -5140,16 +5306,21 @@ function initListeners() {
   mainFirestoreUnsubs.push(recentAudioListenerUnsub);
 
   // 4. PRESENCIA DE AGENTES
-  const presenceListenerUnsub = db.collection('presence').onSnapshot(snap => {
-    currentAgents = []; 
-    snap.forEach(doc => currentAgents.push({ uid: doc.id, ...doc.data() }));
-    populateAdminTargetSelect();
-    renderPresenceUI();
-    renderChatContacts();
-  }, error => {
-    console.error('Error escuchando presence:', error);
-    showToast(describeFirebaseError(error, 'No se pudo sincronizar la presencia'), '⚠️');
-  });
+  // No descargues perfiles desconectados desde presence: los obtenemos de allProfilesCache.
+  // Firestore solo transmite cambios de usuarios online/ocupados.
+  const presenceListenerUnsub = db.collection('presence')
+    .where('online', '==', true)
+    .onSnapshot(snap => {
+      onlinePresenceByUid = new Map();
+      snap.forEach(doc => onlinePresenceByUid.set(doc.id, { uid: doc.id, ...doc.data() }));
+      rebuildCurrentAgentsFromPresence();
+      populateAdminTargetSelect();
+      renderPresenceUI();
+      renderChatContacts();
+    }, error => {
+      console.error('Error escuchando presence:', error);
+      showToast(describeFirebaseError(error, 'No se pudo sincronizar la presencia'), '⚠️');
+    });
   mainFirestoreUnsubs.push(presenceListenerUnsub);
   if (mainPresenceRenderTimer) clearInterval(mainPresenceRenderTimer);
   mainPresenceRenderTimer = setInterval(() => { if (!document.hidden) { renderPresenceUI(); renderChatContacts(); } }, 30000);
@@ -5252,9 +5423,9 @@ function renderPresenceUI() {
   const now = Date.now();
 
   let processed = currentAgents.map(u => {
-    let isOnlineCheck = (u.online === true || u.status !== 'offline') && (now - (u.lastSeen || 0) < 60000);
+    let isOnlineCheck = (u.online === true || u.status !== 'offline') && (now - (u.lastSeen || 0) < PRESENCE_FRESH_MS);
     let finalStatus = u.status || (isOnlineCheck ? 'online' : 'offline');
-    if(now - (u.lastSeen || 0) >= 60000) finalStatus = 'offline';
+    if(now - (u.lastSeen || 0) >= PRESENCE_FRESH_MS) finalStatus = 'offline';
     return { ...u, isOnline: finalStatus !== 'offline', finalStatus };
   });
 
@@ -5980,7 +6151,7 @@ function renderChatContacts() {
     const lastScore = lastMsg ? getMsgTimestampScore(lastMsg) : 0;
     const lastSeq = lastMsg ? (lastMsg._seq || 0) : 0;
     const pres = presenceByUid.get(u.uid);
-    const isOnline = Boolean(pres && (pres.online === true || pres.status !== 'offline') && (now - (pres.lastSeen || 0) < 60000));
+    const isOnline = Boolean(pres && (pres.online === true || pres.status !== 'offline') && (now - (pres.lastSeen || 0) < PRESENCE_FRESH_MS));
     const unread = unreadDMs[u.uid] || 0;
 
     return {
@@ -6350,15 +6521,19 @@ function renderChatMessages() {
   document.getElementById('chat-count').textContent = `${filteredMsgs.length} mensajes`;
   document.getElementById('stat-msgs').textContent = generalCount;
 
+  const olderButtonHTML = chatHasMoreHistory
+    ? `<button type="button" id="chat-load-older-btn" onclick="loadOlderChatMessages()" style="align-self:center;margin:8px auto 14px;padding:8px 14px;border:1px solid var(--border2);border-radius:999px;background:var(--surface-alt);color:var(--p);font-size:12px;font-weight:700;cursor:pointer;">${chatHistoryLoading ? 'Cargando mensajes…' : 'Cargar 50 mensajes anteriores'}</button>`
+    : '';
+
   if (filteredMsgs.length === 0) {
-    box.innerHTML = `<div style="margin:auto;text-align:center;color:var(--muted);font-size:13px;padding:30px;">
-      ${activeChatChannel === 'general' ? 'No hay mensajes en la sala general.' : '🔒 Esta conversación privada es solo entre ustedes dos. ¡Envía un mensaje o una nota de voz!'}
+    box.innerHTML = `${olderButtonHTML}<div style="margin:auto;text-align:center;color:var(--muted);font-size:13px;padding:30px;">
+      ${activeChatChannel === 'general' ? 'No hay mensajes recientes en la sala general.' : '🔒 Esta conversación privada no tiene mensajes en el bloque cargado. Puedes cargar mensajes anteriores.'}
     </div>`;
     return;
   }
 
   // Construye el HTML en memoria y actualiza el DOM una sola vez.
-  const html = [];
+  const html = olderButtonHTML ? [olderButtonHTML] : [];
   for (const m of filteredMsgs) {
     const isMe = m.uid === CU.uid;
     const cls = isMe ? 'out' : 'in';
@@ -6450,6 +6625,11 @@ async function deleteChatMsg(msgId) {
       await deleteFirebaseStorageAsset(data.mediaPath, data.mediaUrl);
     }
     await db.collection('chat_general').doc(msgId).delete();
+    chatDocsCache.delete(msgId);
+    chatManuallyLoadedIds.delete(msgId);
+    rebuildChatStateFromCache();
+    renderChatContacts();
+    renderChatMessages();
     showToast("Mensaje y archivo eliminados de Firebase", "🗑️");
   } catch(e) {
     console.error(e);
@@ -7504,6 +7684,7 @@ function adminQuickActionFromModal(action) {
 
 async function saveAdminConfigToFirestore(newPartialConfig, toastMsg) {
   adminConfigState = { ...adminConfigState, ...newPartialConfig };
+  try { localStorage.setItem('crm_admin_config_cache_v1', JSON.stringify(adminConfigState)); } catch (_) {}
   try {
     await db.collection('chat_general').add({
       uid: CU.uid,
