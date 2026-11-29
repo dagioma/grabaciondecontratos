@@ -1450,6 +1450,49 @@ body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:
   .voice-call-body { padding: 15px; }
 }
 
+
+/* AUDIOS DEL MES · PRESENTACIÓN COMPACTA Y CARGA AUTOMÁTICA */
+.history-page-head { margin-bottom: 12px; padding-bottom: 10px; }
+.history-heading-copy h2 { font-size: clamp(20px, 1.7vw, 25px); }
+.history-heading-copy p { margin-top: 4px; font-size: 11px; }
+.history-total { padding: 6px 10px; font-size: 11px; }
+.history-toolbar { gap: 8px; margin-bottom: 10px; }
+.history-search { min-height: 38px; }
+.history-search input { padding-top: 8px; padding-bottom: 8px; font-size: 12px; }
+.history-admin-add { min-height: 38px; padding: 7px 12px !important; font-size: 11px !important; }
+.history-list { gap: 8px; }
+.history-record { padding: 10px 12px; border-radius: 11px; box-shadow: none; }
+.history-record:hover { transform: none; box-shadow: var(--shadow-sm); }
+.history-record-head { align-items: center; gap: 8px; }
+.history-record-title { font-size: 13px; line-height: 1.25; }
+.history-record-date { margin-top: 2px; font-size: 10px; }
+.history-agent { padding: 5px 9px; font-size: 10px; }
+.history-record-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.history-meta-item { min-height: 43px; padding: 6px 8px; gap: 3px; border-radius: 8px; }
+.history-meta-label { font-size: 8px; letter-spacing: .045em; }
+.history-meta-value { font-size: 10px; line-height: 1.25; }
+.history-call-type-direct, .history-call-type-whatsapp { padding: 3px 6px; font-size: 9px; }
+.history-record-footer { margin-top: 7px; padding-top: 7px; gap: 8px; }
+.history-record-actions { gap: 5px; }
+.history-record-actions .btn-dl-mini, .history-audio-link { min-height: 27px; padding: 5px 8px; font-size: 10px; }
+.history-load-more-wrap { margin: 10px 0 2px; padding: 8px; border-radius: 9px; background: transparent; border-style: dashed; }
+.history-load-more-info { font-size: 10px; }
+.history-auto-sentinel { width: 100%; height: 3px; pointer-events: none; }
+@media (max-width: 1180px) {
+  .history-record-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .history-record { padding: 10px; }
+  .history-record-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 460px) {
+  .history-record-head { flex-direction: row; }
+  .history-agent { max-width: 40%; }
+  .history-record-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .history-record-footer { align-items: flex-start; flex-direction: column; }
+  .history-record-actions { width: 100%; }
+}
+
 </style>
 </head>
 <body>
@@ -1904,10 +1947,8 @@ body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:
 
           <div id="hist-load-more-wrap" class="history-load-more-wrap" hidden>
             <div id="hist-load-more-info" class="history-load-more-info" aria-live="polite"></div>
-            <button type="button" id="hist-load-more-btn" class="btn sm history-load-more-btn" onclick="loadMoreHistory()">
-              Cargar 50 audios más
-            </button>
           </div>
+          <div id="hist-auto-sentinel" class="history-auto-sentinel" aria-hidden="true"></div>
         </section>
       </div>
 
@@ -2697,6 +2738,9 @@ let CU = null, CUP = {}, histAll = [];
 const HISTORY_PAGE_SIZE = 50;
 let filteredMonthlyHistory = [];
 let historyVisibleLimit = HISTORY_PAGE_SIZE;
+let historyRenderedCount = 0;
+let historyAutoObserver = null;
+let historyAutoLoading = false;
 let dailyChart = null; 
 let trendChart = null; 
 let currentAgents = []; 
@@ -3683,6 +3727,7 @@ function goto(viewId, element) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   const target = document.getElementById('v-' + viewId);
   if(target) target.classList.add('active');
+  if (viewId === 'history') setupHistoryAutoLoad();
   
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   const navEl = element || document.getElementById('nav-' + viewId) || (viewId === 'admin' ? document.getElementById('nav-item-admin') : null);
@@ -5348,42 +5393,46 @@ function getAudiosDelMes() {
   return histAll.filter(h => h.fecha && h.fecha.split(' ')[0].split('/')[1] === currMonthStr);
 }
 
-function renderAuditoria(arr) {
+function renderAuditoria(arr, append = false) {
   const list = document.getElementById('hist-list');
   const count = document.getElementById('hist-count');
   const moreWrap = document.getElementById('hist-load-more-wrap');
   const moreInfo = document.getElementById('hist-load-more-info');
-  const moreButton = document.getElementById('hist-load-more-btn');
   if (!list) return;
 
-  const total = Array.isArray(arr) ? arr.length : 0;
-  const visibleArr = (arr || []).slice(0, historyVisibleLimit);
-  const visibleCount = visibleArr.length;
+  const records = Array.isArray(arr) ? arr : [];
+  const total = records.length;
+  const shownBefore = append ? historyRenderedCount : 0;
+  const targetCount = Math.min(historyVisibleLimit, total);
+  const visibleArr = records.slice(shownBefore, targetCount);
+  const visibleCount = targetCount;
   const remaining = Math.max(0, total - visibleCount);
 
   if (count) {
     count.textContent = total > visibleCount
-      ? `Mostrando ${visibleCount.toLocaleString('es-PE')} de ${total.toLocaleString('es-PE')} audios`
+      ? `${visibleCount.toLocaleString('es-PE')} de ${total.toLocaleString('es-PE')} audios`
       : `${total.toLocaleString('es-PE')} ${total === 1 ? 'audio' : 'audios'}`;
   }
 
   if (moreWrap) {
-    moreWrap.hidden = remaining <= 0;
+    moreWrap.hidden = total === 0;
     if (moreInfo) {
-      const isSearching = Boolean(document.getElementById('hist-search')?.value.trim());
-      moreInfo.textContent = isSearching
-        ? `La búsqueda revisó todos los audios del mes. Se muestran ${visibleCount.toLocaleString('es-PE')} de ${total.toLocaleString('es-PE')} coincidencias.`
-        : `Se muestran ${visibleCount.toLocaleString('es-PE')} de ${total.toLocaleString('es-PE')} audios del mes.`;
-    }
-    if (moreButton) {
-      moreButton.textContent = `Cargar ${Math.min(HISTORY_PAGE_SIZE, remaining).toLocaleString('es-PE')} audios más`;
-      moreButton.disabled = remaining <= 0;
+      moreInfo.textContent = remaining > 0
+        ? `Mostrando ${visibleCount.toLocaleString('es-PE')} de ${total.toLocaleString('es-PE')}. Desplázate hacia abajo para seguir cargando automáticamente.`
+        : `Vista completa: ${total.toLocaleString('es-PE')} audios del mes.`;
     }
   }
 
-  if (!visibleArr.length) {
+  if (!total) {
     list.innerHTML = '<div class="history-empty">No hay audios que coincidan con la búsqueda de este mes.</div>';
+    historyRenderedCount = 0;
+    setupHistoryAutoLoad();
     return;
+  }
+
+  if (!append) {
+    list.replaceChildren();
+    historyRenderedCount = 0;
   }
 
   const fragment = document.createDocumentFragment();
@@ -5462,7 +5511,7 @@ function renderAuditoria(arr) {
     } else {
       const noAudio = document.createElement('span');
       noAudio.textContent = 'Audio no disponible';
-      noAudio.style.cssText = 'color:var(--muted2);font-size:12px;font-weight:650;';
+      noAudio.style.cssText = 'color:var(--muted2);font-size:11px;font-weight:650;';
       audioArea.appendChild(noAudio);
     }
 
@@ -5496,16 +5545,31 @@ function renderAuditoria(arr) {
     fragment.appendChild(record);
   });
 
-  list.replaceChildren(fragment);
+  list.appendChild(fragment);
+  historyRenderedCount = targetCount;
+  setupHistoryAutoLoad();
 }
 
 function loadMoreHistory() {
-  if (historyVisibleLimit >= filteredMonthlyHistory.length) return;
-  historyVisibleLimit = Math.min(
-    historyVisibleLimit + HISTORY_PAGE_SIZE,
-    filteredMonthlyHistory.length
-  );
-  renderAuditoria(filteredMonthlyHistory);
+  if (historyAutoLoading || historyVisibleLimit >= filteredMonthlyHistory.length) return;
+  historyAutoLoading = true;
+  const nextLimit = Math.min(historyVisibleLimit + HISTORY_PAGE_SIZE, filteredMonthlyHistory.length);
+  historyVisibleLimit = nextLimit;
+  renderAuditoria(filteredMonthlyHistory, true);
+  historyAutoLoading = false;
+}
+
+function setupHistoryAutoLoad() {
+  const root = document.getElementById('v-history');
+  const sentinel = document.getElementById('hist-auto-sentinel');
+  if (!root || !sentinel || !('IntersectionObserver' in window)) return;
+  if (historyAutoObserver) historyAutoObserver.disconnect();
+  historyAutoObserver = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    if (!root.classList.contains('active') || historyAutoLoading) return;
+    if (historyVisibleLimit < filteredMonthlyHistory.length) loadMoreHistory();
+  }, { root, rootMargin: '520px 0px', threshold: 0 });
+  historyAutoObserver.observe(sentinel);
 }
 
 let historyEditingRecordId = '';
@@ -5639,7 +5703,8 @@ function filterHist() {
 
   // Cada búsqueda empieza desde la primera página; el resultado buscado puede venir
   // de cualquier posición del conjunto mensual completo.
-  historyVisibleLimit = HISTORY_PAGE_SIZE;
+  historyVisibleLimit = Math.min(HISTORY_PAGE_SIZE, filteredMonthlyHistory.length);
+  historyRenderedCount = 0;
   renderAuditoria(filteredMonthlyHistory);
 }
 
