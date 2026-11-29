@@ -872,136 +872,6 @@ img { max-width:100%; }
 
 
 /* ==========================================
-   DECORACIÓN NAVIDEÑA INTERCONEXIONES 360 🎄
-   ========================================== */
-#xmas-lights-garland {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 28px;
-  z-index: 99990;
-  pointer-events: none;
-  display: flex;
-  justify-content: space-around;
-  align-items: flex-start;
-  overflow: hidden;
-  border-top: 2px solid #1b4332;
-}
-#xmas-lights-garland::before {
-  content: '';
-  position: absolute;
-  top: -10px;
-  left: -2%;
-  right: -2%;
-  height: 20px;
-  border-bottom: 2px solid rgba(45, 106, 79, 0.7);
-  border-radius: 50%;
-}
-.xmas-bulb {
-  width: 10px;
-  height: 15px;
-  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
-  margin-top: 5px;
-  position: relative;
-  animation: xmasGlow 1.6s infinite alternate ease-in-out;
-}
-.xmas-bulb::before {
-  content: '';
-  position: absolute;
-  top: -3px;
-  left: 3px;
-  width: 4px;
-  height: 4px;
-  background: #2d3748;
-  border-radius: 1px;
-}
-.xmas-bulb:nth-child(4n+1) { background: #ef4444; box-shadow: 0 3px 12px #ef4444; animation-delay: 0s; }
-.xmas-bulb:nth-child(4n+2) { background: #10b981; box-shadow: 0 3px 12px #10b981; animation-delay: 0.4s; }
-.xmas-bulb:nth-child(4n+3) { background: #f59e0b; box-shadow: 0 3px 12px #f59e0b; animation-delay: 0.8s; }
-.xmas-bulb:nth-child(4n+4) { background: #38bdf8; box-shadow: 0 3px 12px #38bdf8; animation-delay: 1.2s; }
-
-@keyframes xmasGlow {
-  0% { opacity: 0.45; transform: scale(0.92); }
-  100% { opacity: 1; transform: scale(1.08); }
-}
-
-#xmas-snow-layer {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 99985;
-  overflow: hidden;
-  transition: opacity 0.3s ease;
-}
-body.xmas-snow-off #xmas-snow-layer,
-body.xmas-snow-off #xmas-lights-garland {
-  display: none !important;
-}
-.xmas-flake {
-  position: absolute;
-  top: -24px;
-  color: #ffffff;
-  user-select: none;
-  opacity: 0.78;
-  text-shadow: 0 0 6px rgba(186, 230, 253, 0.85);
-  animation: xmasSnowFall linear infinite;
-}
-body.light-mode .xmas-flake {
-  color: #38bdf8;
-  text-shadow: 0 0 4px rgba(14, 165, 233, 0.45);
-}
-@keyframes xmasSnowFall {
-  0% { transform: translateY(-20px) translateX(0) rotate(0deg); }
-  50% { transform: translateY(50vh) translateX(18px) rotate(180deg); }
-  100% { transform: translateY(105vh) translateX(-12px) rotate(360deg); }
-}
-
-/* Detalles navideños sutiles en tarjetas, logo y barra superior */
-.sb-logo {
-  position: relative;
-  background: linear-gradient(145deg, #b91c1c, #15803d) !important;
-}
-.sb-logo::after {
-  content: '🎅';
-  position: absolute;
-  top: -11px;
-  right: -8px;
-  font-size: 15px;
-  transform: rotate(14deg);
-  filter: drop-shadow(0 2px 3px rgba(0,0,0,0.4));
-}
-.topbar {
-  border-bottom: 1px solid rgba(239, 68, 68, 0.28) !important;
-  background-image: linear-gradient(90deg, rgba(220, 38, 38, 0.05), rgba(22, 163, 74, 0.05), rgba(245, 158, 11, 0.05)) !important;
-}
-.card, .stat-card, .admin-card {
-  position: relative;
-  border-top: 2px solid rgba(220, 38, 38, 0.35) !important;
-}
-.card-head {
-  background-image: linear-gradient(90deg, rgba(220, 38, 38, 0.06), rgba(16, 185, 129, 0.05)) !important;
-}
-.nav-item.active {
-  border-left-color: #ef4444 !important;
-  background: linear-gradient(90deg, rgba(239, 68, 68, 0.14), rgba(16, 185, 129, 0.08)) !important;
-}
-.xmas-corner-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 800;
-  background: linear-gradient(135deg, rgba(220, 38, 38, 0.16), rgba(22, 163, 74, 0.16));
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  color: var(--text);
-}
-
-
-
-/* ==========================================
    AUDIOS DEL MES · VISTA AMPLIA Y ADAPTABLE
    Sin tabla ancha ni desplazamiento horizontal
    ========================================== */
@@ -1266,14 +1136,6 @@ body.light-mode .xmas-flake {
 body.performance-lite {
   text-rendering: auto;
 }
-body.performance-lite .xmas-flake {
-  display: none !important;
-}
-body.performance-lite .xmas-bulb,
-body.performance-lite .xmas-bulb::before {
-  animation: none !important;
-  box-shadow: none !important;
-}
 body.performance-lite .pulse-dot,
 body.performance-lite .pulse-dot.anim,
 body.performance-lite .pulse-dot-red {
@@ -1298,8 +1160,6 @@ body.performance-lite .view {
 }
 
 /* Al cambiar de pestaña, se detienen únicamente los adornos animados. */
-body.page-hidden .xmas-flake,
-body.page-hidden .xmas-bulb,
 body.page-hidden .confetti-piece,
 body.page-hidden .pulse-dot,
 body.page-hidden .pulse-dot-red {
@@ -1468,11 +1328,6 @@ body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:
 </head>
 <body>
 
-<!-- GUIRNALDA DE LUCES Y NIEVE NAVIDEÑA -->
-<div id="xmas-lights-garland" aria-hidden="true"></div>
-<div id="xmas-snow-layer" aria-hidden="true"></div>
-
-
 <!-- PANTALLA DE CARGA INICIAL -->
 <div id="global-loader">
   <div class="spinner"></div>
@@ -1577,12 +1432,6 @@ body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:
         <div class="page-sub" id="page-sub">Resumen operativo</div>
       </div>
       <div style="display:flex;align-items:center;gap:10px;">
-        
-        <span class="xmas-corner-badge" title="Edición Navideña Interconexiones 360">🎄 Felices Fiestas</span>
-        <button id="xmas-toggle-btn" class="theme-toggle-btn" onclick="toggleChristmasDecor()" title="Activar o pausar luces y nieve navideña">
-          🎄 Navidad
-        </button>
-
         <!-- BOTÓN DE CAMBIO DE TEMA (OSCURO / CLARO) -->
         <button id="theme-toggle-btn" class="theme-toggle-btn" onclick="toggleTheme()" title="Alternar entre Modo Oscuro y Modo Claro">
           ☀️ Claro
@@ -7966,10 +7815,11 @@ function triggerConfetti() {
 <script>
 
 // ==========================================
-// DECORACIÓN NAVIDEÑA INTERACTIVA (LUCES Y NIEVE)
+// SINCRONIZACIÓN DE VISTAS AL VOLVER A LA PESTAÑA
+// No crea partículas, luces ni elementos decorativos.
 // ==========================================
-function initChristmasDecorations() {
-  // Detecta equipos modestos sin depender de una marca o modelo concreto.
+function initAppVisibilitySync() {
+  // Detecta equipos modestos para aplicar optimizaciones visuales ligeras.
   const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   const lowResourceDevice =
     (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 4) ||
@@ -7997,55 +7847,9 @@ function initChristmasDecorations() {
   };
   document.addEventListener('visibilitychange', syncVisibility, { passive: true });
   syncVisibility();
-
-  const garland = document.getElementById('xmas-lights-garland');
-  if (garland && !garland.children.length) {
-    const count = lowResourceDevice
-      ? Math.max(8, Math.floor(window.innerWidth / 120))
-      : Math.max(18, Math.floor(window.innerWidth / 48));
-    for (let i = 0; i < count; i++) {
-      const bulb = document.createElement('span');
-      bulb.className = 'xmas-bulb';
-      garland.appendChild(bulb);
-    }
-  }
-
-  const snowLayer = document.getElementById('xmas-snow-layer');
-  if (snowLayer && !snowLayer.children.length) {
-    const symbols = ['❄', '❅', '❆', '✨'];
-    const flakesCount = lowResourceDevice ? 8 : 26;
-    for (let i = 0; i < flakesCount; i++) {
-      const flake = document.createElement('span');
-      flake.className = 'xmas-flake';
-      flake.textContent = symbols[i % symbols.length];
-      flake.style.left = (Math.random() * 100) + 'vw';
-      flake.style.fontSize = (10 + Math.random() * 11) + 'px';
-      flake.style.animationDuration = (7 + Math.random() * 9) + 's';
-      flake.style.animationDelay = (-Math.random() * 10) + 's';
-      snowLayer.appendChild(flake);
-    }
-  }
-
-  const savedXmas = localStorage.getItem('crm_xmas_decor') || 'on';
-  applyChristmasState(savedXmas === 'on');
 }
 
-function applyChristmasState(enabled) {
-  document.body.classList.toggle('xmas-snow-off', !enabled);
-  localStorage.setItem('crm_xmas_decor', enabled ? 'on' : 'off');
-  const btn = document.getElementById('xmas-toggle-btn');
-  if (btn) {
-    btn.innerHTML = enabled ? '🎄 Navidad' : '❄️ Navidad Off';
-  }
-}
-
-function toggleChristmasDecor() {
-  const isOff = document.body.classList.contains('xmas-snow-off');
-  applyChristmasState(isOff);
-  showToast(isOff ? 'Decoración navideña activada 🎄' : 'Decoración navideña pausada', '✨');
-}
-
-document.addEventListener('DOMContentLoaded', initChristmasDecorations);
+document.addEventListener('DOMContentLoaded', initAppVisibilitySync);
 
 </script>
 </body>
