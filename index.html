@@ -1382,9 +1382,23 @@ body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:
 .agent-state-info { min-width:0; flex:1; }
 .agent-state-name { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; font-weight:800; }
 .agent-state-status { display:flex; align-items:center; gap:6px; margin-top:4px; color:var(--muted); font-size:10px; font-weight:700; }
-.agent-state-call { width:auto; flex:0 0 auto; min-width:82px; padding:8px 11px; border:0; border-radius:9px; background:var(--p); color:#fff; font:inherit; font-size:11px; font-weight:700; cursor:pointer; }
-.agent-state-call:hover:not(:disabled) { background:var(--p2); }
-.agent-state-call:disabled { background:var(--surface-alt); border:1px solid var(--border); color:var(--muted2); cursor:not-allowed; }
+.agent-state-call {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  width:auto; min-width:104px; height:40px; flex:0 0 auto; padding:0 15px;
+  border:1px solid rgba(37,211,102,.24); border-radius:999px;
+  background:linear-gradient(135deg,#25D366 0%,#16A765 100%); color:#fff;
+  font:inherit; font-size:12px; font-weight:800; letter-spacing:.01em;
+  cursor:pointer; box-shadow:0 5px 13px rgba(27,181,99,.19);
+  transition:transform .18s ease, box-shadow .18s ease, filter .18s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.agent-state-call svg { width:17px; height:17px; display:block; flex:0 0 17px; fill:currentColor; transform:rotate(-8deg); transition:transform .18s ease; }
+.agent-state-call:hover:not(:disabled) { filter:brightness(1.04); transform:translateY(-1px); box-shadow:0 7px 17px rgba(27,181,99,.28); }
+.agent-state-call:hover:not(:disabled) svg { transform:rotate(0) scale(1.06); }
+.agent-state-call:active:not(:disabled) { transform:scale(.96); box-shadow:0 2px 6px rgba(27,181,99,.18); }
+.agent-state-call:focus-visible { outline:3px solid rgba(37,211,102,.28); outline-offset:3px; }
+.agent-state-call:disabled { background:var(--surface-alt); border:1px solid var(--border); color:var(--muted2); box-shadow:none; cursor:not-allowed; filter:none; transform:none; opacity:.85; }
+.agent-state-call:disabled svg { opacity:.65; }
 .agents-empty { grid-column:1/-1; padding:28px 12px; text-align:center; color:var(--muted); font-size:12px; }
 .chat-general-only, .chat-general-only .chat-room { width:100%; min-width:0; height:100%; }
 .chat-general-header { padding:14px 18px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--card-head-bg); }
@@ -5404,9 +5418,10 @@ function renderPresenceUI() {
         const isAvailable = agent.finalStatus !== 'offline';
         const statusLabel = agent.finalStatus === 'recording' ? 'Grabando contrato' : (agent.finalStatus === 'online' ? 'Disponible' : 'Desconectado');
         const dotClass = agent.finalStatus === 'recording' ? 'pulse-dot-red' : (agent.finalStatus === 'online' ? 'pulse-dot anim' : 'status-dot-offline');
-        const callLabel = isAvailable ? '☎ Llamar' : 'No disponible';
+        const callLabel = isAvailable ? 'Llamar' : 'No disponible';
         const uid = escapeHTML(agent.uid);
-        return `<div class="agent-state-card"><div class="agent-state-avatar">${initial}</div><div class="agent-state-info"><strong class="agent-state-name" title="${safeName}">${safeName}</strong><div class="agent-state-status"><span class="${dotClass}"></span><span>${statusLabel}</span></div></div><button type="button" class="agent-state-call" ${isAvailable ? '' : 'disabled'} onclick="startVoiceCall('${uid}')" title="${isAvailable ? 'Iniciar llamada interna de voz' : 'El agente está desconectado'}">${callLabel}</button></div>`;
+        const callAriaLabel = isAvailable ? `Llamar a ${name}` : `${name} está desconectado`;
+        return `<div class="agent-state-card"><div class="agent-state-avatar">${initial}</div><div class="agent-state-info"><strong class="agent-state-name" title="${safeName}">${safeName}</strong><div class="agent-state-status"><span class="${dotClass}"></span><span>${statusLabel}</span></div></div><button type="button" class="agent-state-call" ${isAvailable ? '' : 'disabled'} onclick="startVoiceCall('${uid}')" title="${isAvailable ? 'Iniciar llamada interna de voz' : 'El agente está desconectado'}" aria-label="${escapeHTML(callAriaLabel)}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.56 3.57.56.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1c0 1.24.19 2.45.56 3.57a1 1 0 0 1-.25 1.02l-2.19 2.2z"/></svg><span>${callLabel}</span></button></div>`;
       }).join('');
     }
   }
