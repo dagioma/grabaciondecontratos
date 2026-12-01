@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Interconexiones 360 – Operación</title>
 <meta name="description" content="Plataforma de colaboración y gestión operativa Interconexiones 360.">
-<meta name="theme-color" content="#132238">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23132238'/%3E%3Cpath d='M15 18h34v8H15zm0 13h34v8H15zm0 13h22v6H15z' fill='%2360a5fa'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#742fa0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23742fa0'/%3E%3Cpath d='M15 18h34v8H15zm0 13h34v8H15zm0 13h22v6H15z' fill='%23fff'/%3E%3Ccircle cx='48' cy='48' r='7' fill='%23f36a21'/%3E%3C/svg%3E">
 
 <style>
 /* =========================================
@@ -1456,74 +1456,1182 @@ body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:
 @media (max-width: 767px) { .dash-overview-title { font-size:21px; } .dash-period-pill { width:100%; justify-content:center; } }
 
 /* CAPA VISUAL REFINADA DEL RESUMEN: solo CSS, sin librerías ni peticiones externas */
-#v-dashboard { background:
+#v-agents { background:
   radial-gradient(ellipse at 8% 0%, var(--p-glow), transparent 35%),
   var(--bg); }
-#v-dashboard .dash-overview { max-width:1260px; padding-bottom:22px; }
-#v-dashboard .dash-overview-head { align-items:center; margin-bottom:24px; }
-#v-dashboard .dash-overview-kicker { display:flex; align-items:center; gap:8px; }
-#v-dashboard .dash-overview-kicker::before { content:""; width:23px; height:3px; border-radius:99px; background:var(--p); }
-#v-dashboard .dash-overview-title { font-size:clamp(25px, 2.4vw, 31px); letter-spacing:-.055em; }
-#v-dashboard .dash-overview-sub { max-width:560px; font-size:13px; }
-#v-dashboard .dash-period-pill { padding:9px 14px; background:var(--bg2); box-shadow:var(--shadow-sm); }
-#v-dashboard .dash-panels-grid { gap:18px; }
-#v-dashboard .dash-panel {
+#v-agents .dash-overview { max-width:1260px; padding-bottom:22px; }
+#v-agents .dash-overview-head { align-items:center; margin-bottom:24px; }
+#v-agents .dash-overview-kicker { display:flex; align-items:center; gap:8px; }
+#v-agents .dash-overview-kicker::before { content:""; width:23px; height:3px; border-radius:99px; background:var(--p); }
+#v-agents .dash-overview-title { font-size:clamp(25px, 2.4vw, 31px); letter-spacing:-.055em; }
+#v-agents .dash-overview-sub { max-width:560px; font-size:13px; }
+#v-agents .dash-period-pill { padding:9px 14px; background:var(--bg2); box-shadow:var(--shadow-sm); }
+#v-agents .dash-panels-grid { gap:18px; }
+#v-agents .dash-panel {
   position:relative; min-height:390px; border-radius:19px; overflow:hidden;
   background:linear-gradient(155deg,var(--bg2),var(--surface));
   border:1px solid var(--border); box-shadow:var(--shadow-md);
   transition:transform .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
-#v-dashboard .dash-panel:hover { transform:translateY(-2px); border-color:var(--border2); box-shadow:0 16px 38px rgba(0,0,0,.13); }
-#v-dashboard .dash-panel::before { content:""; position:absolute; inset:0 0 auto; height:3px; background:linear-gradient(90deg,var(--p),var(--success)); opacity:.9; }
-#v-dashboard .dash-panel:nth-child(2)::before { background:linear-gradient(90deg,var(--success),var(--p3)); }
-#v-dashboard .dash-panel .card-head { min-height:68px; padding:17px 20px; background:transparent; border-bottom:1px solid var(--border); color:var(--text); font-size:13px; letter-spacing:0; text-transform:none; }
-#v-dashboard .dash-panel .card-head > span:first-child { display:flex; align-items:center; gap:10px; font-size:14px; font-weight:900; }
-#v-dashboard .dash-panel .card-head > span:first-child::first-letter { font-size:18px; }
-#v-dashboard .dash-panel-meta { padding:6px 9px; border:1px solid var(--border); border-radius:999px; background:var(--surface-alt); color:var(--muted); font-size:10px; }
-#v-dashboard .dash-panel-body { padding:19px 20px 21px; gap:18px; }
-#v-dashboard .dash-total-line { position:relative; overflow:hidden; min-height:104px; padding:18px 19px; border-radius:15px; border-color:var(--border); background:linear-gradient(115deg,var(--surface-alt),var(--bg2)); }
-#v-dashboard .dash-total-line::after { content:""; position:absolute; width:120px; height:120px; border-radius:50%; right:-32px; top:-48px; background:var(--p-glow); pointer-events:none; }
-#v-dashboard .dash-panel:nth-child(2) .dash-total-line::after { background:rgba(37,185,138,.10); }
-#v-dashboard .dash-total-number { position:relative; z-index:1; font-size:clamp(34px,3vw,42px); letter-spacing:-.065em; }
-#v-dashboard .dash-total-caption { position:relative; z-index:1; font-size:11px; margin-top:7px; }
-#v-dashboard .dash-total-mark { position:relative; z-index:1; align-self:center; border:1px solid var(--tag-blue-border); background:var(--tag-blue-bg); color:var(--tag-blue-text); border-radius:999px; padding:7px 10px; font-size:9px; letter-spacing:.06em; }
-#v-dashboard .dash-panel:nth-child(2) .dash-total-mark { border-color:var(--dl-mini-border); background:var(--dl-mini-bg); color:var(--dl-mini-text); }
-#v-dashboard .dash-agent-list, #v-dashboard .dash-goal-list { gap:12px; }
-#v-dashboard .dash-agent-row { padding:2px 1px 10px; border-bottom:1px solid var(--border); gap:8px 12px; }
-#v-dashboard .dash-agent-row:last-child { border-bottom:0; }
-#v-dashboard .dash-agent-identity { gap:9px; }
-#v-dashboard .dash-agent-rank { width:23px; color:var(--muted2); font-size:10px; font-weight:900; font-variant-numeric:tabular-nums; }
-#v-dashboard .dash-agent-avatar { width:34px; height:34px; flex-basis:34px; border:1px solid var(--tag-blue-border); background:linear-gradient(145deg,var(--tag-blue-bg),var(--p-glow)); box-shadow:0 2px 7px var(--p-glow); }
-#v-dashboard .dash-agent-name { font-size:12px; }
-#v-dashboard .dash-agent-metric { display:flex; align-items:baseline; gap:5px; }
-#v-dashboard .dash-agent-count { font-size:14px; }
-#v-dashboard .dash-agent-metric span { color:var(--muted2); font-size:9px; font-weight:700; }
-#v-dashboard .dash-bar-track { height:8px; border-radius:99px; background:var(--surface-alt); border:1px solid var(--border); }
-#v-dashboard .dash-bar-fill { border-radius:99px; background:linear-gradient(90deg,var(--p2),var(--p3)); box-shadow:0 0 10px var(--p-glow); }
-#v-dashboard .dash-goal-row { padding:13px 14px; border-radius:14px; background:linear-gradient(115deg,var(--surface-alt),var(--bg2)); border-color:var(--border); }
-#v-dashboard .dash-goal-top { margin-bottom:11px; }
-#v-dashboard .dash-goal-person { display:flex; align-items:center; gap:9px; min-width:0; }
-#v-dashboard .dash-goal-avatar { width:31px; height:31px; flex:0 0 31px; display:flex; align-items:center; justify-content:center; border-radius:10px; background:var(--dl-mini-bg); color:var(--dl-mini-text); border:1px solid var(--dl-mini-border); font-size:12px; font-weight:900; }
-#v-dashboard .dash-goal-name { font-size:12px; }
-#v-dashboard .dash-goal-numbers { font-size:13px; }
-#v-dashboard .dash-goal-numbers small { color:var(--muted2); font-size:10px; font-weight:700; }
-#v-dashboard .dash-goal-track { height:10px; padding:1px; background:var(--border); border-radius:99px; }
-#v-dashboard .dash-goal-fill { background:linear-gradient(90deg,var(--p2),var(--success)); box-shadow:0 0 10px rgba(32,185,138,.14); }
-#v-dashboard .dash-goal-bottom { margin-top:9px; font-size:10px; }
-#v-dashboard .dash-goal-percent { color:var(--p); font-weight:900; }
-#v-dashboard .dash-goal-status { font-weight:900; }
-#v-dashboard .dash-empty { border:1px dashed var(--border2); background:var(--surface-alt); border-radius:13px; }
+#v-agents .dash-panel:hover { transform:translateY(-2px); border-color:var(--border2); box-shadow:0 16px 38px rgba(0,0,0,.13); }
+#v-agents .dash-panel::before { content:""; position:absolute; inset:0 0 auto; height:3px; background:linear-gradient(90deg,var(--p),var(--success)); opacity:.9; }
+#v-agents .dash-panel:nth-child(2)::before { background:linear-gradient(90deg,var(--success),var(--p3)); }
+#v-agents .dash-panel .card-head { min-height:68px; padding:17px 20px; background:transparent; border-bottom:1px solid var(--border); color:var(--text); font-size:13px; letter-spacing:0; text-transform:none; }
+#v-agents .dash-panel .card-head > span:first-child { display:flex; align-items:center; gap:10px; font-size:14px; font-weight:900; }
+#v-agents .dash-panel .card-head > span:first-child::first-letter { font-size:18px; }
+#v-agents .dash-panel-meta { padding:6px 9px; border:1px solid var(--border); border-radius:999px; background:var(--surface-alt); color:var(--muted); font-size:10px; }
+#v-agents .dash-panel-body { padding:19px 20px 21px; gap:18px; }
+#v-agents .dash-total-line { position:relative; overflow:hidden; min-height:104px; padding:18px 19px; border-radius:15px; border-color:var(--border); background:linear-gradient(115deg,var(--surface-alt),var(--bg2)); }
+#v-agents .dash-total-line::after { content:""; position:absolute; width:120px; height:120px; border-radius:50%; right:-32px; top:-48px; background:var(--p-glow); pointer-events:none; }
+#v-agents .dash-panel:nth-child(2) .dash-total-line::after { background:rgba(37,185,138,.10); }
+#v-agents .dash-total-number { position:relative; z-index:1; font-size:clamp(34px,3vw,42px); letter-spacing:-.065em; }
+#v-agents .dash-total-caption { position:relative; z-index:1; font-size:11px; margin-top:7px; }
+#v-agents .dash-total-mark { position:relative; z-index:1; align-self:center; border:1px solid var(--tag-blue-border); background:var(--tag-blue-bg); color:var(--tag-blue-text); border-radius:999px; padding:7px 10px; font-size:9px; letter-spacing:.06em; }
+#v-agents .dash-panel:nth-child(2) .dash-total-mark { border-color:var(--dl-mini-border); background:var(--dl-mini-bg); color:var(--dl-mini-text); }
+#v-agents .dash-agent-list, #v-agents .dash-goal-list { gap:12px; }
+#v-agents .dash-agent-row { padding:2px 1px 10px; border-bottom:1px solid var(--border); gap:8px 12px; }
+#v-agents .dash-agent-row:last-child { border-bottom:0; }
+#v-agents .dash-agent-identity { gap:9px; }
+#v-agents .dash-agent-rank { width:23px; color:var(--muted2); font-size:10px; font-weight:900; font-variant-numeric:tabular-nums; }
+#v-agents .dash-agent-avatar { width:34px; height:34px; flex-basis:34px; border:1px solid var(--tag-blue-border); background:linear-gradient(145deg,var(--tag-blue-bg),var(--p-glow)); box-shadow:0 2px 7px var(--p-glow); }
+#v-agents .dash-agent-name { font-size:12px; }
+#v-agents .dash-agent-metric { display:flex; align-items:baseline; gap:5px; }
+#v-agents .dash-agent-count { font-size:14px; }
+#v-agents .dash-agent-metric span { color:var(--muted2); font-size:9px; font-weight:700; }
+#v-agents .dash-bar-track { height:8px; border-radius:99px; background:var(--surface-alt); border:1px solid var(--border); }
+#v-agents .dash-bar-fill { border-radius:99px; background:linear-gradient(90deg,var(--p2),var(--p3)); box-shadow:0 0 10px var(--p-glow); }
+#v-agents .dash-goal-row { padding:13px 14px; border-radius:14px; background:linear-gradient(115deg,var(--surface-alt),var(--bg2)); border-color:var(--border); }
+#v-agents .dash-goal-top { margin-bottom:11px; }
+#v-agents .dash-goal-person { display:flex; align-items:center; gap:9px; min-width:0; }
+#v-agents .dash-goal-avatar { width:31px; height:31px; flex:0 0 31px; display:flex; align-items:center; justify-content:center; border-radius:10px; background:var(--dl-mini-bg); color:var(--dl-mini-text); border:1px solid var(--dl-mini-border); font-size:12px; font-weight:900; }
+#v-agents .dash-goal-name { font-size:12px; }
+#v-agents .dash-goal-numbers { font-size:13px; }
+#v-agents .dash-goal-numbers small { color:var(--muted2); font-size:10px; font-weight:700; }
+#v-agents .dash-goal-track { height:10px; padding:1px; background:var(--border); border-radius:99px; }
+#v-agents .dash-goal-fill { background:linear-gradient(90deg,var(--p2),var(--success)); box-shadow:0 0 10px rgba(32,185,138,.14); }
+#v-agents .dash-goal-bottom { margin-top:9px; font-size:10px; }
+#v-agents .dash-goal-percent { color:var(--p); font-weight:900; }
+#v-agents .dash-goal-status { font-weight:900; }
+#v-agents .dash-empty { border:1px dashed var(--border2); background:var(--surface-alt); border-radius:13px; }
 @media (max-width:850px) {
-  #v-dashboard .dash-panel { min-height:0; }
+  #v-agents .dash-panel { min-height:0; }
 }
 @media (max-width:560px) {
-  #v-dashboard .dash-overview-head { margin-bottom:16px; }
-  #v-dashboard .dash-panel .card-head { align-items:flex-start; flex-direction:column; gap:8px; padding:15px 16px; }
-  #v-dashboard .dash-panel-meta { align-self:flex-start; }
-  #v-dashboard .dash-panel-body { padding:14px; }
-  #v-dashboard .dash-total-line { align-items:flex-start; flex-direction:column; gap:11px; padding:15px; }
-  #v-dashboard .dash-total-mark { align-self:flex-start; }
-  #v-dashboard .dash-goal-numbers { font-size:12px; }
+  #v-agents .dash-overview-head { margin-bottom:16px; }
+  #v-agents .dash-panel .card-head { align-items:flex-start; flex-direction:column; gap:8px; padding:15px 16px; }
+  #v-agents .dash-panel-meta { align-self:flex-start; }
+  #v-agents .dash-panel-body { padding:14px; }
+  #v-agents .dash-total-line { align-items:flex-start; flex-direction:column; gap:11px; padding:15px; }
+  #v-agents .dash-total-mark { align-self:flex-start; }
+  #v-agents .dash-goal-numbers { font-size:12px; }
+}
+
+
+
+/* =====================================================
+   INTERCONEXIONES 360 · GRAPHITE DARK + NAVIDAD SUTIL
+   CSS únicamente: sin librerías, timers ni peticiones nuevas.
+   ===================================================== */
+:root {
+  --bg: #171717;
+  --bg2: #202020;
+  --surface: #242424;
+  --surface-alt: #2b2b2b;
+  --input-bg: #1b1b1b;
+  --input-focus: #202020;
+  --card-head-bg: #252525;
+  --table-th-bg: #2a2a2a;
+  --chat-sb-bg: #1d1d1d;
+  --chat-bar-bg: #202020;
+  --hover-bg: #333333;
+  --border: #383838;
+  --border2: #4a4a4a;
+  --text: #eeeeee;
+  --muted: #b4b4b4;
+  --muted2: #898989;
+  --p: #10a37f;
+  --p2: #0b8d6d;
+  --p3: #43c59e;
+  --p-glow: rgba(16, 163, 127, .16);
+  --success: #25b98a;
+  --danger: #df6b68;
+  --warning: #d6a84f;
+  --info: #68aebe;
+  --wsp: #1aa875;
+  --tag-purple-bg: #30283b;
+  --tag-purple-text: #d7c2f2;
+  --tag-purple-border: #51435f;
+  --tag-blue-bg: #203239;
+  --tag-blue-text: #b8e2d8;
+  --tag-blue-border: #36564f;
+  --dl-mini-bg: #1c332d;
+  --dl-mini-text: #9de0c7;
+  --dl-mini-border: #315b4d;
+  --shadow-sm: 0 2px 10px rgba(0,0,0,.18);
+  --shadow-md: 0 14px 36px rgba(0,0,0,.28);
+  --overlay-bg: rgba(18,18,18,.97);
+  --scroll-thumb: #505050;
+}
+
+body { background:var(--bg); color:var(--text); }
+.sidebar { background:#191919; border-right-color:#303030; box-shadow:8px 0 28px rgba(0,0,0,.16); }
+.sb-logo { background:linear-gradient(145deg,#0e765d,#145d49 58%,#8b3436); box-shadow:0 3px 12px rgba(16,163,127,.18); }
+.sb-brand::after { content:' ✦'; color:#c9a45c; font-size:11px; }
+.topbar { background:#202020; border-bottom-color:#363636; position:relative; }
+.topbar::after { content:''; position:absolute; left:0; right:0; bottom:-1px; height:2px; background:linear-gradient(90deg,#0e765d 0%,#c7a052 48%,#983c40 100%); opacity:.7; pointer-events:none; }
+.nav-item.active { color:#39c39b; background:rgba(16,163,127,.13); border-left-color:#10a37f; }
+.nav-item:hover { background:#2c2c2c; }
+.theme-toggle-btn { background:#2a2a2a; border-color:#444; }
+.theme-toggle-btn:hover { border-color:var(--p); }
+.card, .admin-card, .stat-card, .agents-list-card, .dash-panel { background:var(--bg2); border-color:#373737; }
+.inp { background:#1b1b1b; border-color:#454545; }
+.btn:not(.danger):not(.warning-btn):not(.success):not(.info-btn):not(.ghost) { background:linear-gradient(135deg,#108b6c,#0d765d); }
+.btn:not(.danger):not(.warning-btn):not(.success):not(.info-btn):not(.ghost):hover { background:#0d765d; }
+
+/* Panel operativo unificado */
+#v-agents { background:radial-gradient(ellipse at 7% 0%,rgba(16,163,127,.09),transparent 34%),var(--bg); }
+#v-agents .dash-overview { max-width:1320px; }
+#v-agents .dash-overview-kicker { color:#55c6a2; }
+#v-agents .dash-overview-title { color:#f1f1f1; }
+#v-agents .dash-panel { background:linear-gradient(155deg,#242424,#202020); border-color:#3b3b3b; }
+#v-agents .dash-panel::before { background:linear-gradient(90deg,#0e8d6c,#c3a05c); }
+#v-agents .dash-panel:nth-child(2)::before { background:linear-gradient(90deg,#138c6e,#4eb998); }
+#v-agents .dash-period-pill { background:#252525; border-color:#404040; color:#c6c6c6; }
+#v-agents .agents-page { max-width:1320px; margin-top:28px; }
+#v-agents .agents-page-head { align-items:center; padding-top:18px; border-top:1px solid #363636; }
+#v-agents .agents-page-head h2 { color:#f0f0f0; }
+#v-agents .agents-list-card { background:#202020; border-color:#3b3b3b; }
+#v-agents .agents-list-head { background:#252525; }
+#v-agents .agents-list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; }
+.agent-state-card { min-height:82px; padding:14px; background:#252525; border-color:#3b3b3b; border-radius:14px; transition:border-color .15s ease,background .15s ease; }
+.agent-state-card:hover { border-color:#4c655d; background:#292929; }
+.agent-state-avatar { background:rgba(16,163,127,.13); color:#59c9a5; border:1px solid rgba(16,163,127,.22); }
+.agent-state-name { color:#f0f0f0; }
+.agent-state-status { color:#a7a7a7; }
+.agent-state-phone { display:inline-flex; align-items:center; gap:6px; max-width:100%; margin-top:7px; color:#a9daca; text-decoration:none; font-size:11px; font-weight:750; }
+.agent-state-phone:not(.is-empty):hover { color:#5fd6ad; text-decoration:underline; }
+.agent-state-phone.is-empty { color:#858585; font-weight:600; }
+.agent-phone-icon { color:#49bd98; font-size:12px; }
+.agent-phone-number { overflow-wrap:anywhere; }
+.agent-phone-label { margin-left:3px; padding:2px 6px; border:1px solid rgba(16,163,127,.28); border-radius:99px; color:#63d1ac; background:rgba(16,163,127,.10); font-size:9px; }
+.agent-state-call { min-width:46px; width:auto; height:38px; padding:0 11px; background:#203a32; border:1px solid #315a4a; color:#b0ead2; box-shadow:none; }
+.agent-state-call:hover:not(:disabled) { background:#285140; box-shadow:0 4px 12px rgba(16,163,127,.14); }
+.agent-state-call:disabled { background:#2a2a2a; border-color:#3d3d3d; color:#777; }
+.agent-state-call svg { fill:currentColor; width:15px; height:15px; }
+.agent-state-call span { font-size:10px; }
+
+/* Audios del Mes: cada grabación se entiende como una ficha de seguimiento */
+#v-history { background:radial-gradient(ellipse at 92% 0%,rgba(16,163,127,.07),transparent 30%),var(--bg); }
+#v-history .history-page { max-width:1360px; margin:0 auto; }
+#v-history .history-page-head { align-items:center; padding:5px 0 16px; margin-bottom:16px; border-bottom:1px solid #383838; }
+#v-history .history-heading-copy h2 { font-size:clamp(24px,2.2vw,30px); letter-spacing:-.04em; color:#f2f2f2; }
+#v-history .history-heading-copy p { color:#a8a8a8; font-size:12px; margin-top:6px; }
+#v-history .history-eyebrow { color:#58c7a3; font-size:10px; letter-spacing:.14em; font-weight:900; }
+#v-history .history-total { padding:8px 13px; border:1px solid #3e574e; background:#20352e; color:#b5ead2; border-radius:999px; font-weight:850; }
+#v-history .history-toolbar { align-items:center; gap:10px; margin-bottom:15px; }
+#v-history .history-search { min-height:44px; background:#202020; border-color:#414141; border-radius:12px; }
+#v-history .history-search input { font-size:13px; }
+#v-history .history-admin-add { min-height:42px; border-radius:11px; }
+#v-history .history-list { display:flex; flex-direction:column; gap:11px; }
+#v-history .history-record { padding:15px 17px; border:1px solid #3b3b3b; border-radius:15px; background:linear-gradient(145deg,#252525,#202020); box-shadow:0 3px 12px rgba(0,0,0,.12); }
+#v-history .history-record:hover { border-color:#4b655a; box-shadow:0 6px 18px rgba(0,0,0,.18); }
+#v-history .history-record-head { padding-bottom:10px; border-bottom:1px solid #393939; }
+#v-history .history-record-title { color:#f1f1f1; font-size:14px; font-weight:850; }
+#v-history .history-record-date { color:#969696; font-size:10px; margin-top:4px; }
+#v-history .history-agent { background:#263b33; border:1px solid #3c5d4d; color:#b6e9d2; border-radius:999px; padding:6px 11px; }
+#v-history .history-record-grid { grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin-top:12px; }
+#v-history .history-meta-item { min-height:54px; padding:9px 10px; gap:5px; border:1px solid #393939; border-radius:10px; background:#202020; }
+#v-history .history-meta-label { color:#8f8f8f; font-size:9px; font-weight:850; letter-spacing:.07em; }
+#v-history .history-meta-value { color:#e3e3e3; font-size:11px; font-weight:800; line-height:1.35; overflow-wrap:anywhere; }
+#v-history .history-call-type-direct { background:#203a32; color:#a9e2ca; border-color:#345c4c; }
+#v-history .history-call-type-whatsapp { background:#1d3b30; color:#a9e7c5; border-color:#315f48; }
+#v-history .history-record-footer { margin-top:12px; padding-top:10px; border-top:1px solid #393939; }
+#v-history .history-record-actions { gap:7px; }
+#v-history .history-record-actions .btn-dl-mini, #v-history .history-audio-link { min-height:32px; padding:7px 11px; border-radius:9px; font-size:10px; }
+#v-history .history-audio-link { background:#1d3b30; color:#b4ebd1; border-color:#35634d; font-weight:850; }
+#v-history .history-record-actions .btn-dl-mini { background:#2a2a2a; color:#c8c8c8; border-color:#464646; }
+#v-history .history-record-actions .btn-dl-mini:hover { background:#343434; color:#fff; }
+#v-history .history-empty { border:1px dashed #494949; background:#222; color:#aaa; border-radius:14px; padding:30px 16px; text-align:center; }
+
+/* Grabadora: solo presentación; conserva campos, IDs y controles actuales */
+#v-recorder .card { max-width:760px; border-color:#3d3d3d; background:#202020; }
+#v-recorder .card-head { justify-content:center; gap:9px; padding:17px 20px; background:#252525; color:#e8e8e8; font-size:13px; }
+#v-recorder .card-head::before { content:'🎙️'; font-size:16px; }
+#v-recorder .card-head::after { content:'✦'; color:#c8a258; font-size:11px; }
+#v-recorder .rec-display { padding:36px 24px; border-radius:18px; border-color:#3d4d46; background:radial-gradient(ellipse at 50% 0%,rgba(16,163,127,.14),transparent 58%),linear-gradient(145deg,#282828,#1e1e1e); }
+#v-recorder .rec-status { padding:6px 13px; border-radius:999px; letter-spacing:.12em; font-size:10px; }
+#v-recorder .rec-time { font-size:clamp(52px,7vw,66px); letter-spacing:-.045em; color:#f3f3f3; }
+#v-recorder .waveform { height:32px; }
+#v-recorder .rec-controls { margin-top:20px !important; gap:16px; }
+#v-recorder .ctrl-btn { width:54px; height:54px; border-color:#4a4a4a; background:#2a2a2a; }
+#v-recorder .ctrl-btn.rec-btn { background:#3a2525; color:#f18a83; border-color:#70413f; }
+#v-recorder .ctrl-btn.rec-btn:hover:not(:disabled) { background:#b94a48; color:#fff; }
+#v-recorder .ctrl-btn.pause-btn { color:#dfb75d !important; border-color:#6a5731 !important; }
+#v-recorder .card-body > div[style*="margin-top:20px"] { max-width:620px; margin-left:auto; margin-right:auto; }
+#v-recorder #btn-rec-save { max-width:620px; margin:2px auto 0; }
+
+/* Toque de temporada estático: sin partículas, procesos ni consumo de Firestore */
+.holiday-pill { display:inline-flex; align-items:center; gap:6px; margin-top:10px; padding:5px 9px; border:1px solid rgba(183,145,75,.32); border-radius:999px; background:rgba(183,145,75,.08); color:#d5bc83; font-size:9px; font-weight:850; letter-spacing:.06em; }
+#v-agents .dash-overview-kicker::after { content:' ✨'; color:#c9a45c; }
+
+@media (max-width:900px) {
+  #v-agents .agents-list { grid-template-columns:1fr; }
+  #v-history .history-record-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:650px) {
+  #v-agents .agents-page { margin-top:22px; }
+  .agent-state-card { align-items:flex-start; flex-wrap:wrap; }
+  .agent-state-info { min-width:calc(100% - 58px); }
+  .agent-state-call { margin-left:auto; }
+  #v-history .history-page-head { align-items:flex-start; flex-direction:column; }
+  #v-history .history-toolbar { flex-direction:column; align-items:stretch; }
+  #v-history .history-record { padding:12px; }
+  #v-history .history-record-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #v-history .history-record-footer { align-items:flex-start; }
+  #v-history .history-record-actions { width:100%; }
+  #v-recorder .rec-display { padding:28px 16px; }
+}
+/* El selector de tema claro sigue funcionando; el modo oscuro es el predeterminado. */
+body.light-mode .sidebar { background:var(--surface); border-right-color:var(--border); box-shadow:var(--shadow-sm); }
+body.light-mode .sb-logo { background:linear-gradient(145deg,#2563c9,#4d83d6); }
+body.light-mode .topbar { background:var(--surface); border-bottom-color:var(--border); }
+body.light-mode .nav-item.active { color:var(--p); background:var(--p-glow); border-left-color:var(--p); }
+body.light-mode .nav-item:hover { background:var(--hover-bg); }
+body.light-mode .theme-toggle-btn { background:var(--surface-alt); border-color:var(--border2); color:var(--text); }
+body.light-mode .card, body.light-mode .admin-card, body.light-mode .stat-card,
+body.light-mode .agents-list-card, body.light-mode .dash-panel { background:var(--bg2); border-color:var(--border); }
+body.light-mode .inp { background:var(--input-bg); border-color:var(--border2); color:var(--text); }
+body.light-mode #v-agents { background:radial-gradient(ellipse at 7% 0%,var(--p-glow),transparent 34%),var(--bg); }
+body.light-mode #v-agents .dash-panel { background:var(--bg2); border-color:var(--border); }
+body.light-mode #v-agents .dash-overview-title,
+body.light-mode #v-agents .agents-page-head h2,
+body.light-mode .agent-state-name { color:var(--text); }
+body.light-mode #v-agents .agents-list-card,
+body.light-mode #v-agents .agents-list-head,
+body.light-mode .agent-state-card { background:var(--bg2); border-color:var(--border); }
+body.light-mode .agent-state-phone { color:var(--p2); }
+body.light-mode .agent-state-phone.is-empty { color:var(--muted2); }
+body.light-mode .agent-phone-label { color:var(--p2); background:var(--p-glow); border-color:var(--tag-blue-border); }
+body.light-mode .agent-state-call { background:var(--dl-mini-bg); color:var(--dl-mini-text); border-color:var(--dl-mini-border); }
+body.light-mode #v-history { background:radial-gradient(ellipse at 92% 0%,var(--p-glow),transparent 30%),var(--bg); }
+body.light-mode #v-history .history-heading-copy h2,
+body.light-mode #v-history .history-record-title { color:var(--text); }
+body.light-mode #v-history .history-record,
+body.light-mode #v-history .history-meta-item { background:var(--bg2); border-color:var(--border); }
+body.light-mode #v-history .history-meta-value { color:var(--text); }
+body.light-mode #v-history .history-record-head,
+body.light-mode #v-history .history-record-footer { border-color:var(--border); }
+body.light-mode #v-recorder .card,
+body.light-mode #v-recorder .rec-display { background:var(--bg2); border-color:var(--border); }
+body.light-mode #v-recorder .card-head,
+body.light-mode #v-recorder .rec-time { color:var(--text); }
+
+@media (prefers-reduced-motion:reduce) {
+  .agent-state-card, .agent-state-call, .agent-state-call svg { transition:none !important; }
+}
+
+
+/* =====================================================
+   MODO CLARO · CONTRASTE REHECHO
+   Mantiene la estética, pero con superficies claras y texto legible.
+   No modifica funciones ni genera operaciones de Firebase.
+   ===================================================== */
+body.light-mode {
+  color-scheme: light;
+  --bg: #f3f6fa;
+  --bg2: #ffffff;
+  --surface: #ffffff;
+  --surface-alt: #f7f9fc;
+  --input-bg: #ffffff;
+  --input-focus: #ffffff;
+  --card-head-bg: #f5f7fb;
+  --table-th-bg: #edf2f7;
+  --chat-sb-bg: #f8fafc;
+  --chat-bar-bg: #ffffff;
+  --hover-bg: #edf2f7;
+  --border: #dce3ec;
+  --border2: #c7d1de;
+  --text: #172333;
+  --muted: #46566b;
+  --muted2: #63748a;
+  --p: #0d8068;
+  --p2: #086b58;
+  --p3: #2b9b80;
+  --p-glow: rgba(13, 128, 104, .10);
+  --success: #087b59;
+  --danger: #c43d48;
+  --warning: #95610c;
+  --info: #08789c;
+  --wsp: #128451;
+  --tag-purple-bg: #f3edfb;
+  --tag-purple-text: #68439a;
+  --tag-purple-border: #dfd1f2;
+  --tag-blue-bg: #eaf2fc;
+  --tag-blue-text: #285887;
+  --tag-blue-border: #cbdcf1;
+  --dl-mini-bg: #e8f5ef;
+  --dl-mini-text: #176749;
+  --dl-mini-border: #c6e5d5;
+  --shadow-sm: 0 2px 9px rgba(25, 42, 63, .055);
+  --shadow-md: 0 12px 30px rgba(25, 42, 63, .10);
+  --overlay-bg: rgba(243, 246, 250, .97);
+  --scroll-thumb: #c5cfdb;
+  background: var(--bg) !important;
+  color: var(--text) !important;
+}
+
+body.light-mode #app,
+body.light-mode .main,
+body.light-mode .content,
+body.light-mode .view { background-color: var(--bg); color: var(--text); }
+body.light-mode .sidebar,
+body.light-mode .topbar,
+body.light-mode .card,
+body.light-mode .card-body,
+body.light-mode .admin-card,
+body.light-mode .admin-card-body,
+body.light-mode .stat-card,
+body.light-mode .agents-list-card,
+body.light-mode .agents-list-head,
+body.light-mode .dash-panel,
+body.light-mode .user-profile-modal,
+body.light-mode .chat-layout,
+body.light-mode .chat-room,
+body.light-mode .chat-general-header,
+body.light-mode .chat-bar,
+body.light-mode .msgs,
+body.light-mode .table-wrap {
+  background-color: var(--surface) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+}
+body.light-mode .sb-header,
+body.light-mode .sb-footer,
+body.light-mode .topbar,
+body.light-mode .card-head,
+body.light-mode .admin-card-head,
+body.light-mode .agents-list-head,
+body.light-mode .chat-general-header,
+body.light-mode .chat-sb-head,
+body.light-mode th {
+  background: var(--card-head-bg) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+}
+body.light-mode .sb-logo { background: linear-gradient(145deg, #147e69, #2b9b80) !important; }
+body.light-mode .sb-brand,
+body.light-mode .user-info strong,
+body.light-mode .page-title,
+body.light-mode .card-head,
+body.light-mode .field-label,
+body.light-mode .admin-card-head,
+body.light-mode .stat-value,
+body.light-mode td,
+body.light-mode th,
+body.light-mode .chat-room-title,
+body.light-mode .history-record-title,
+body.light-mode .dash-total-number,
+body.light-mode .dash-agent-name,
+body.light-mode .dash-goal-name,
+body.light-mode .agent-state-name,
+body.light-mode .agents-page-head h2,
+body.light-mode .dash-overview-title,
+body.light-mode .history-heading-copy h2 {
+  color: var(--text) !important;
+}
+body.light-mode .sb-brand span,
+body.light-mode .page-sub,
+body.light-mode .user-info span,
+body.light-mode .nav-section,
+body.light-mode .nav-item,
+body.light-mode .field-label,
+body.light-mode .card-head span,
+body.light-mode .dash-overview-sub,
+body.light-mode .agents-page-head p,
+body.light-mode .agents-list-head span,
+body.light-mode .dash-total-caption,
+body.light-mode .dash-panel-meta,
+body.light-mode .dash-agent-metric span,
+body.light-mode .dash-goal-bottom,
+body.light-mode .history-heading-copy p,
+body.light-mode .history-record-date,
+body.light-mode .history-meta-label,
+body.light-mode .agent-state-status,
+body.light-mode .muted,
+body.light-mode .voice-call-note {
+  color: var(--muted) !important;
+}
+body.light-mode .nav-item { color: var(--muted) !important; }
+body.light-mode .nav-item:hover { background: var(--hover-bg) !important; color: var(--text) !important; }
+body.light-mode .nav-item.active { background: var(--p-glow) !important; color: var(--p) !important; border-left-color: var(--p) !important; }
+body.light-mode .theme-toggle-btn,
+body.light-mode .user-card,
+body.light-mode .agent-state-card,
+body.light-mode .dash-total-line,
+body.light-mode .dash-goal-row,
+body.light-mode .dash-empty,
+body.light-mode .admin-list-row,
+body.light-mode .admin-list-box,
+body.light-mode .p-stat-box,
+body.light-mode .voice-call-top,
+body.light-mode .voice-call-body,
+body.light-mode .bubble-wrap .bubble.msg-in,
+body.light-mode .msg.in .bubble,
+body.light-mode .reaction-pill,
+body.light-mode .reaction-Menu-bar,
+body.light-mode .emoji-picker,
+body.light-mode .emoji-grid {
+  background: var(--surface-alt) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+}
+body.light-mode .inp,
+body.light-mode input,
+body.light-mode select,
+body.light-mode textarea,
+body.light-mode .search-bar,
+body.light-mode .history-search,
+body.light-mode .chat-general-bar input,
+body.light-mode .chat-bar input[type="text"] {
+  background: #ffffff !important;
+  color: #172333 !important;
+  border-color: var(--border2) !important;
+}
+body.light-mode .inp::placeholder,
+body.light-mode input::placeholder,
+body.light-mode textarea::placeholder,
+body.light-mode .search-bar input::placeholder,
+body.light-mode .chat-general-bar input::placeholder { color: #718096 !important; opacity: 1; }
+body.light-mode select option { background: #ffffff !important; color: #172333 !important; }
+body.light-mode .search-bar input { color: var(--text) !important; }
+body.light-mode td { background: #ffffff !important; border-color: var(--border) !important; }
+body.light-mode tr:hover td { background: #f3f7fb !important; }
+body.light-mode .btn.ghost,
+body.light-mode .ctrl-btn,
+body.light-mode .action-icon-btn { background: #f0f4f8 !important; color: var(--text) !important; border-color: var(--border2) !important; }
+body.light-mode .btn.ghost:hover,
+body.light-mode .ctrl-btn:hover:not(:disabled),
+body.light-mode .action-icon-btn:hover { background: #e5edf5 !important; }
+body.light-mode .btn:not(.danger):not(.warning-btn):not(.success):not(.info-btn):not(.ghost) { color: #ffffff !important; }
+body.light-mode .btn.success { background: #168653 !important; color: #ffffff !important; }
+body.light-mode .btn.danger { background: #fff0f0 !important; color: #b52f3b !important; border-color: #efc6c9 !important; }
+body.light-mode .tag.blue { background: var(--tag-blue-bg) !important; color: var(--tag-blue-text) !important; border-color: var(--tag-blue-border) !important; }
+body.light-mode .tag.purple { background: var(--tag-purple-bg) !important; color: var(--tag-purple-text) !important; border-color: var(--tag-purple-border) !important; }
+
+/* Panel combinado: los estilos gráficos oscuros ahora usan los tonos claros */
+body.light-mode #v-agents {
+  background: radial-gradient(ellipse at 7% 0%, rgba(13,128,104,.07), transparent 36%), var(--bg) !important;
+}
+body.light-mode #v-agents .dash-overview-kicker,
+body.light-mode #v-agents .agents-kicker { color: var(--p) !important; }
+body.light-mode #v-agents .dash-overview-title,
+body.light-mode #v-agents .agents-page-head h2 { color: var(--text) !important; }
+body.light-mode #v-agents .dash-panel {
+  background: linear-gradient(155deg, #ffffff, #f9fbfd) !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+body.light-mode #v-agents .dash-panel .card-head { background: #ffffff !important; color: var(--text) !important; }
+body.light-mode #v-agents .dash-period-pill { background: #ffffff !important; color: var(--muted) !important; border-color: var(--border) !important; }
+body.light-mode #v-agents .dash-total-line { background: linear-gradient(115deg, #f5f8fb, #ffffff) !important; border-color: var(--border) !important; }
+body.light-mode #v-agents .dash-total-line::after { background: rgba(13,128,104,.07) !important; }
+body.light-mode #v-agents .dash-total-mark { background: var(--tag-blue-bg) !important; color: var(--tag-blue-text) !important; border-color: var(--tag-blue-border) !important; }
+body.light-mode #v-agents .dash-panel:nth-child(2) .dash-total-mark { background: var(--dl-mini-bg) !important; color: var(--dl-mini-text) !important; border-color: var(--dl-mini-border) !important; }
+body.light-mode #v-agents .dash-agent-row { border-color: var(--border) !important; }
+body.light-mode #v-agents .dash-agent-rank { color: var(--muted2) !important; }
+body.light-mode #v-agents .dash-agent-avatar,
+body.light-mode #v-agents .dash-goal-avatar { background: #eaf3f8 !important; color: #176b70 !important; border-color: #d3e4e8 !important; }
+body.light-mode #v-agents .dash-bar-track,
+body.light-mode #v-agents .dash-goal-track { background: #e7edf3 !important; border-color: #dbe3eb !important; }
+body.light-mode #v-agents .dash-goal-row { background: #ffffff !important; border-color: var(--border) !important; }
+body.light-mode #v-agents .dash-goal-numbers,
+body.light-mode #v-agents .dash-goal-percent { color: var(--text) !important; }
+body.light-mode #v-agents .agents-list-card { background: #ffffff !important; border-color: var(--border) !important; }
+body.light-mode #v-agents .agents-list-head { background: #f5f7fb !important; color: var(--text) !important; }
+body.light-mode #v-agents .agent-state-card { background: #ffffff !important; border-color: var(--border) !important; }
+body.light-mode #v-agents .agent-state-card:hover { background: #f7fafc !important; border-color: #a9c9be !important; }
+body.light-mode #v-agents .agent-state-avatar { background: #e7f4ef !important; color: #087b59 !important; border-color: #cbe8dc !important; }
+body.light-mode #v-agents .agent-state-name { color: var(--text) !important; }
+body.light-mode #v-agents .agent-state-status { color: var(--muted) !important; }
+body.light-mode #v-agents .agent-state-phone { color: #086b58 !important; }
+body.light-mode #v-agents .agent-state-phone.is-empty { color: #64748b !important; }
+body.light-mode #v-agents .agent-phone-icon { color: #087b59 !important; }
+body.light-mode #v-agents .agent-phone-label { background: #e8f5ef !important; color: #176749 !important; border-color: #c6e5d5 !important; }
+body.light-mode #v-agents .agent-state-call { background: #e8f5ef !important; color: #176749 !important; border-color: #c6e5d5 !important; }
+body.light-mode #v-agents .agent-state-call:hover:not(:disabled) { background: #d8eee3 !important; }
+body.light-mode #v-agents .agent-state-call:disabled { background: #edf1f5 !important; color: #758397 !important; border-color: #d8e0e9 !important; }
+
+/* Audios del Mes */
+body.light-mode #v-history {
+  background: radial-gradient(ellipse at 92% 0%, rgba(13,128,104,.055), transparent 32%), var(--bg) !important;
+}
+body.light-mode #v-history .history-page-head { border-color: var(--border) !important; }
+body.light-mode #v-history .history-heading-copy h2,
+body.light-mode #v-history .history-record-title { color: var(--text) !important; }
+body.light-mode #v-history .history-eyebrow { color: var(--p) !important; }
+body.light-mode #v-history .history-heading-copy p,
+body.light-mode #v-history .history-record-date { color: var(--muted) !important; }
+body.light-mode #v-history .history-total { background: #e8f5ef !important; color: #176749 !important; border-color: #c6e5d5 !important; }
+body.light-mode #v-history .history-search { background: #ffffff !important; border-color: var(--border2) !important; }
+body.light-mode #v-history .history-record { background: #ffffff !important; border-color: var(--border) !important; box-shadow: 0 2px 8px rgba(25,42,63,.045) !important; }
+body.light-mode #v-history .history-record:hover { background: #fbfdff !important; border-color: #b9cbbf !important; }
+body.light-mode #v-history .history-record-head,
+body.light-mode #v-history .history-record-footer { border-color: var(--border) !important; }
+body.light-mode #v-history .history-agent { background: #edf5f0 !important; color: #176749 !important; border-color: #cde5d7 !important; }
+body.light-mode #v-history .history-meta-item { background: #f7f9fc !important; border-color: var(--border) !important; }
+body.light-mode #v-history .history-meta-label { color: #5b6b80 !important; }
+body.light-mode #v-history .history-meta-value { color: #1c2a3a !important; }
+body.light-mode #v-history .history-call-type-direct,
+body.light-mode #v-history .history-call-type-whatsapp { background: #e8f5ef !important; color: #176749 !important; border-color: #c6e5d5 !important; }
+body.light-mode #v-history .history-audio-link { background: #e8f5ef !important; color: #176749 !important; border-color: #c6e5d5 !important; }
+body.light-mode #v-history .history-record-actions .btn-dl-mini { background: #f0f3f7 !important; color: #344256 !important; border-color: #d7e0e9 !important; }
+body.light-mode #v-history .history-record-actions .btn-dl-mini:hover { background: #e3eaf2 !important; color: #172333 !important; }
+body.light-mode #v-history .history-empty { background: #ffffff !important; color: var(--muted) !important; border-color: var(--border2) !important; }
+
+/* Grabadora: claro y legible; controles y funcionamiento intactos */
+body.light-mode #v-recorder .card { background: #ffffff !important; border-color: var(--border) !important; }
+body.light-mode #v-recorder .card-head { background: #f5f7fb !important; color: var(--text) !important; border-color: var(--border) !important; }
+body.light-mode #v-recorder .rec-display {
+  background: radial-gradient(ellipse at 50% 0%, rgba(13,128,104,.07), transparent 58%), linear-gradient(145deg,#ffffff,#f4f8fa) !important;
+  border-color: #d7e4e5 !important;
+}
+body.light-mode #v-recorder .rec-time { color: #172333 !important; }
+body.light-mode #v-recorder .rec-status { background: #f2f5f8 !important; color: #526276 !important; border-color: #d7e0e9 !important; }
+body.light-mode #v-recorder .rec-status.recording { background: #fff0f0 !important; color: #b52f3b !important; border-color: #efc6c9 !important; }
+body.light-mode #v-recorder .rec-status.paused { background: #fff7e6 !important; color: #8a5b0a !important; border-color: #f0dfb5 !important; }
+body.light-mode #v-recorder .ctrl-btn { background: #f0f4f8 !important; color: #344256 !important; border-color: #d0dae5 !important; }
+body.light-mode #v-recorder .ctrl-btn.rec-btn { background: #fff0f0 !important; color: #bd4248 !important; border-color: #efc6c9 !important; }
+body.light-mode #v-recorder .ctrl-btn.pause-btn { background: #fff8e9 !important; color: #91620e !important; border-color: #efdfbd !important; }
+body.light-mode #v-recorder #btn-rec-stop { color: #176b8b !important; border-color: #c8dfe9 !important; }
+
+/* Conversaciones, tablas, administración y modales: evitar texto gris pálido sobre blanco */
+body.light-mode .msg.in .bubble { background: #ffffff !important; color: #172333 !important; border-color: var(--border) !important; }
+body.light-mode .msg.out .bubble { background: #0d8068 !important; color: #ffffff !important; }
+body.light-mode .msg-meta,
+body.light-mode .contact-preview,
+body.light-mode .contact-time { color: #64748b !important; }
+body.light-mode .msg-author { color: #086b58 !important; }
+body.light-mode .voice-call-meta span { color: var(--muted) !important; }
+body.light-mode .admin-meta-intro,
+body.light-mode .admin-meta-list-wrap,
+body.light-mode #admin-meta-agents-list { background: #ffffff !important; border-color: var(--border) !important; }
+body.light-mode .admin-meta-list-head { background: #f5f7fb !important; color: var(--text) !important; border-color: var(--border) !important; }
+body.light-mode .admin-meta-agent-name,
+body.light-mode .admin-meta-target-wrap label { color: var(--text) !important; }
+body.light-mode .admin-meta-help { color: var(--muted) !important; }
+body.light-mode .p-stat-box { background: #f7f9fc !important; border-color: var(--border) !important; }
+body.light-mode .p-stat-box span { color: var(--muted) !important; }
+body.light-mode .holiday-pill { background: #fbf7ed !important; color: #846322 !important; border-color: #e8dcbf !important; }
+body.light-mode .topbar::after { opacity: .38 !important; }
+
+
+
+
+/* =====================================================
+   PANEL OPERATIVO · JERARQUÍA VISUAL Y DIRECTORIO
+   Solo presentación y cálculo desde la caché local.
+   ===================================================== */
+#v-agents .dash-overview-head {
+  padding: 5px 2px 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+#v-agents .dash-overview-title { line-height: 1.12; }
+#v-agents .panel-section-caption {
+  display:flex; align-items:center; gap:11px;
+  margin: 4px 0 13px; padding: 0 2px;
+}
+#v-agents .panel-section-index {
+  display:grid; place-items:center; width:29px; height:29px; flex:0 0 29px;
+  border:1px solid var(--tag-blue-border); border-radius:9px;
+  background:var(--tag-blue-bg); color:var(--tag-blue-text);
+  font-size:10px; font-weight:900; letter-spacing:.04em;
+}
+#v-agents .panel-section-caption strong { display:block; color:var(--text); font-size:13px; font-weight:900; }
+#v-agents .panel-section-caption small { display:block; color:var(--muted); margin-top:2px; font-size:10px; }
+#v-agents .dash-panels-grid { gap:14px; }
+#v-agents .dash-panel { min-height:0; }
+#v-agents .dash-panel .card-head { min-height:58px; }
+#v-agents .dash-panel-body { gap:14px; }
+#v-agents .dash-agent-list, #v-agents .dash-goal-list { gap:10px; }
+#v-agents .agents-page {
+  margin-top:27px; padding-top:21px;
+  border-top:1px solid var(--border);
+}
+#v-agents .agents-page-head { margin:0 0 14px; padding:0; border:0; }
+#v-agents .agents-page-head h2 { margin-top:4px; font-size:20px; letter-spacing:-.035em; }
+#v-agents .agents-page-head p { max-width:680px; font-size:11px; }
+#v-agents .agents-summary { gap:10px; margin-bottom:12px; }
+#v-agents .agents-summary-item {
+  min-height:58px; padding:11px 14px; border-radius:12px;
+  background:var(--surface); box-shadow:var(--shadow-sm);
+}
+#v-agents .agents-summary-item strong { font-size:19px; }
+#v-agents .agents-list-card { border-radius:15px; }
+#v-agents .agents-list-head { padding:13px 16px; }
+#v-agents .agents-list-head strong { display:block; font-size:12px; color:var(--text); }
+#v-agents .agents-list-head small { display:block; margin-top:3px; font-size:10px; color:var(--muted); font-weight:500; }
+#v-agents .agents-list-head > span { font-size:10px; }
+#v-agents .agents-list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:12px; }
+#v-agents .agent-state-card {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px;
+  min-width:0; min-height:88px; padding:12px 13px;
+  border:1px solid var(--border); border-radius:13px;
+  background:var(--surface); box-shadow:var(--shadow-sm);
+}
+#v-agents .agent-profile-trigger {
+  display:flex; align-items:center; gap:10px; min-width:0; width:100%;
+  padding:0; border:0; background:transparent; color:inherit; text-align:left;
+  font:inherit; cursor:pointer;
+}
+#v-agents .agent-profile-trigger:focus-visible { outline:2px solid var(--p); outline-offset:4px; border-radius:9px; }
+#v-agents .agent-state-avatar { width:39px; height:39px; flex:0 0 39px; border-radius:12px; }
+#v-agents .agent-state-info { display:block; min-width:0; flex:1; }
+#v-agents .agent-state-name-line { display:flex; align-items:center; gap:7px; min-width:0; }
+#v-agents .agent-state-name { min-width:0; font-size:12px; }
+#v-agents .agent-state-status { margin-top:4px; font-size:10px; }
+#v-agents .agent-profile-hint { display:block; margin-top:5px; color:var(--p3); font-size:9px; font-weight:800; }
+#v-agents .agent-profile-trigger:hover .agent-profile-hint { text-decoration:underline; }
+#v-agents .agent-state-actions { display:flex; align-items:center; justify-content:flex-end; gap:7px; }
+#v-agents .agent-state-phone {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  max-width:138px; min-height:34px; margin:0; padding:6px 9px;
+  border:1px solid var(--dl-mini-border); border-radius:9px;
+  background:var(--dl-mini-bg); color:var(--dl-mini-text); font-size:10px;
+}
+#v-agents .agent-phone-number { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#v-agents .agent-state-call { min-width:38px; height:36px; padding:0 9px; border-radius:10px; }
+#v-agents .agent-state-call span { font-size:10px; }
+#v-agents .agent-role-badge, .upm-role-badge {
+  display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto;
+  padding:3px 7px; border:1px solid rgba(177,145,88,.32); border-radius:999px;
+  background:rgba(177,145,88,.10); color:#c4a66d;
+  font-size:8px; line-height:1; font-weight:900; letter-spacing:.08em;
+}
+#v-agents .agent-state-card.is-admin {
+  border-color:rgba(177,145,88,.36);
+  background:linear-gradient(115deg,rgba(177,145,88,.075),var(--surface) 58%);
+}
+#v-agents .agent-state-card.is-admin .agent-state-avatar {
+  color:#c8aa70; background:rgba(177,145,88,.12); border-color:rgba(177,145,88,.28);
+}
+#v-agents .agent-state-card.is-admin:hover { border-color:rgba(177,145,88,.56); }
+.upm-banner.is-admin { background:linear-gradient(125deg,#51452f 0%,#68583b 52%,#34483f 100%); }
+.upm-role-badge { margin:7px auto 0; }
+.upm-goal-progress {
+  width:100%; margin-top:14px; padding:13px 14px;
+  border:1px solid var(--border); border-radius:12px;
+  background:var(--surface-alt); text-align:left;
+}
+.upm-goal-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--text); font-size:11px; font-weight:800; }
+.upm-goal-heading strong { color:var(--p); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.upm-goal-track { height:9px; overflow:hidden; margin-top:10px; border-radius:99px; background:var(--border); }
+.upm-goal-fill { height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--p2),var(--success)); transition:width .2s ease; }
+.upm-goal-progress.is-complete .upm-goal-fill { background:linear-gradient(90deg,#a58a4f,#c3a765); }
+.upm-goal-progress.is-complete .upm-goal-heading strong { color:#a98b4d; }
+.upm-goal-caption { margin-top:7px; color:var(--muted); font-size:10px; line-height:1.45; }
+
+@media (max-width:950px) {
+  #v-agents .agents-list { grid-template-columns:1fr; }
+}
+@media (max-width:650px) {
+  #v-agents .dash-overview-head { align-items:flex-start; }
+  #v-agents .agents-page { margin-top:21px; padding-top:17px; }
+  #v-agents .agents-page-head { align-items:flex-start; }
+  #v-agents .agents-page-head h2 { font-size:18px; }
+  #v-agents .agents-summary { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  #v-agents .agents-summary-item { min-height:62px; justify-content:center; padding:8px 6px; gap:5px; }
+  #v-agents .agents-summary-item strong { font-size:17px; }
+  #v-agents .agents-summary-item span:last-child { font-size:9px; }
+  #v-agents .agents-list { grid-template-columns:1fr; padding:9px; }
+  #v-agents .agent-state-card { grid-template-columns:minmax(0,1fr) auto; min-height:82px; padding:10px; }
+  #v-agents .agent-state-actions { flex-direction:column; align-items:stretch; }
+  #v-agents .agent-state-phone { max-width:100px; min-height:30px; }
+  #v-agents .agent-state-call { width:38px; min-width:38px; height:34px; }
+  #v-agents .agent-state-call span { display:none; }
+  #v-agents .agent-role-badge { padding:3px 5px; font-size:7px; }
+  .upm-goal-progress { padding:11px; }
+}
+
+body.light-mode #v-agents .panel-section-index { background:#eef4f8 !important; color:#315d78 !important; border-color:#d2e0e9 !important; }
+body.light-mode #v-agents .panel-section-caption strong,
+body.light-mode #v-agents .agents-list-head strong { color:#172333 !important; }
+body.light-mode #v-agents .panel-section-caption small,
+body.light-mode #v-agents .agents-list-head small { color:#536579 !important; }
+body.light-mode #v-agents .agent-state-card { background:#fff !important; border-color:#dbe4ed !important; box-shadow:0 2px 8px rgba(25,42,63,.045) !important; }
+body.light-mode #v-agents .agent-state-card.is-admin { background:linear-gradient(115deg,#faf7f0,#fff 65%) !important; border-color:#e2d5b8 !important; }
+body.light-mode #v-agents .agent-role-badge,
+body.light-mode .upm-role-badge { background:#f7f1e5 !important; color:#80652f !important; border-color:#e8dabb !important; }
+body.light-mode #v-agents .agent-state-phone { background:#e8f5ef !important; color:#176749 !important; border-color:#c6e5d5 !important; }
+body.light-mode #v-agents .agent-state-call { background:#e8f5ef !important; color:#176749 !important; border-color:#c6e5d5 !important; }
+body.light-mode .upm-goal-progress { background:#f7f9fc !important; border-color:#dce3ec !important; }
+body.light-mode .upm-goal-heading { color:#172333 !important; }
+body.light-mode .upm-goal-caption { color:#536579 !important; }
+body.light-mode .upm-banner.is-admin { background:linear-gradient(125deg,#796744,#9a8050 52%,#53695d) !important; }
+
+/* Fotos reales del directorio, usando el perfil ya sincronizado en memoria. */
+#v-agents .agent-state-avatar { position:relative; overflow:hidden; background-position:center; background-size:cover; background-repeat:no-repeat; }
+#v-agents .agent-state-avatar.has-photo { background-color:transparent !important; border-color:var(--border2); }
+#v-agents .agent-avatar-initial { width:100%; height:100%; display:flex; align-items:center; justify-content:center; }
+#v-agents .agent-state-card.is-self { border-color:rgba(16,163,127,.34); box-shadow:0 0 0 1px rgba(16,163,127,.06), var(--shadow-sm); }
+#v-agents .agent-self-badge { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; padding:3px 6px; border:1px solid rgba(16,163,127,.24); border-radius:999px; background:rgba(16,163,127,.09); color:#59c9a5; font-size:8px; font-weight:900; letter-spacing:.06em; }
+body.light-mode #v-agents .agent-state-card.is-self { border-color:#b9dfd2 !important; box-shadow:0 0 0 1px rgba(16,163,127,.05), 0 2px 8px rgba(25,42,63,.045) !important; }
+body.light-mode #v-agents .agent-self-badge { background:#e8f5ef !important; color:#176749 !important; border-color:#c6e5d5 !important; }
+
+
+
+/* =====================================================
+   INTERCONEXIONES 360 · IDENTIDAD VISUAL WOW
+   Paleta fija: morado, naranja y superficies claras.
+   Solo estilos y apariencia; no modifica Firebase.
+   ===================================================== */
+:root {
+  color-scheme: light;
+  --bg: #f3f3f6;
+  --bg2: #ffffff;
+  --surface: #ffffff;
+  --surface-alt: #f7f2fa;
+  --input-bg: #ffffff;
+  --input-focus: #ffffff;
+  --card-head-bg: #faf7fc;
+  --table-th-bg: #f3edf8;
+  --chat-sb-bg: #faf7fc;
+  --chat-bar-bg: #ffffff;
+  --hover-bg: #f2eaf7;
+  --border: #e6deeb;
+  --border2: #d3c5dd;
+  --text: #28222d;
+  --muted: #62596a;
+  --muted2: #81788a;
+  --p: #742fa0;
+  --p2: #602487;
+  --p3: #b65acb;
+  --p-glow: rgba(116, 47, 160, .12);
+  --success: #238b58;
+  --danger: #d94e57;
+  --warning: #ad741d;
+  --info: #277fa1;
+  --wsp: #18a565;
+  --tag-purple-bg: #f3eafa;
+  --tag-purple-text: #692b91;
+  --tag-purple-border: #dfc9ec;
+  --tag-blue-bg: #edf3fb;
+  --tag-blue-text: #315f91;
+  --tag-blue-border: #d0dfef;
+  --dl-mini-bg: #eaf6ef;
+  --dl-mini-text: #176b46;
+  --dl-mini-border: #cbe7d6;
+  --shadow-sm: 0 2px 9px rgba(54, 32, 69, .055);
+  --shadow-md: 0 12px 30px rgba(54, 32, 69, .11);
+  --overlay-bg: rgba(246, 243, 248, .97);
+  --scroll-thumb: #cbbdd5;
+}
+
+html, body { background:var(--bg); color:var(--text); }
+body { background:var(--bg) !important; color:var(--text) !important; }
+#app, .main, .content, .view { background:var(--bg); color:var(--text); }
+
+/* Navegación: cabecera morada, cuerpo blanco y selección sobria. */
+.sidebar {
+  background:#fff !important;
+  border-right:1px solid var(--border) !important;
+  box-shadow:5px 0 22px rgba(60,34,75,.045) !important;
+}
+.sb-header {
+  background:#742fa0 !important;
+  border-bottom:0 !important;
+  padding:20px 16px 18px !important;
+}
+.sb-logo {
+  background:linear-gradient(145deg,#f36a21,#e95713) !important;
+  color:#fff !important;
+  box-shadow:0 3px 10px rgba(243,106,33,.2) !important;
+}
+.sb-brand, .sb-brand span { color:#fff !important; }
+.sb-brand span { opacity:.78; }
+.sb-brand::after { color:#ffd59b !important; }
+.user-card { background:#f8f3fb !important; border-color:#eadff1 !important; }
+.user-card:hover { background:#f1e7f7 !important; border-color:#cda9df !important; }
+.user-info strong { color:#2d2433 !important; }
+.nav-section { color:#8c7d96 !important; }
+.nav-item { color:#5f5368 !important; }
+.nav-item:hover { background:#f6f0fa !important; color:#552274 !important; }
+.nav-item.active {
+  background:#f2e8f8 !important;
+  color:#702b99 !important;
+  border-left:3px solid #f36a21 !important;
+}
+.nav-item.active svg { color:#702b99; }
+.nav-badge { background:#ed641c !important; box-shadow:none !important; }
+.sb-footer { background:#fff !important; border-top-color:var(--border) !important; }
+
+/* Barra superior con el morado principal de la referencia. */
+.topbar {
+  background:#742fa0 !important;
+  color:#fff !important;
+  border-bottom:1px solid #64268d !important;
+  box-shadow:0 2px 10px rgba(70,28,96,.12) !important;
+}
+.topbar::after {
+  height:3px !important;
+  background:linear-gradient(90deg,#f36a21 0%,#f7a04b 32%,#a84cc0 68%,#742fa0 100%) !important;
+  opacity:1 !important;
+}
+.page-title { color:#fff !important; }
+.page-sub { color:rgba(255,255,255,.78) !important; }
+.topbar .user-av { border:2px solid rgba(255,255,255,.35); }
+.topbar .desktop-info div { color:rgba(255,255,255,.94) !important; }
+.topbar .desktop-info div:last-child { color:rgba(255,255,255,.74) !important; }
+#top-status-btn { box-shadow:none !important; }
+#top-status-btn:focus-visible { outline:2px solid #ffd7b8; outline-offset:2px; }
+.mobile-logout-btn { color:#fff !important; }
+
+/* Fondos, tarjetas y controles. */
+.content, .view { background:#f3f3f6 !important; }
+.card, .admin-card, .stat-card, .agents-list-card, .dash-panel,
+.user-profile-modal, .chat-layout, .voice-call-panel {
+  background:#fff !important;
+  border-color:#e5ddea !important;
+  box-shadow:0 3px 13px rgba(51,31,66,.055) !important;
+}
+.card-head, .admin-card-head, .agents-list-head, .chat-general-header,
+.chat-sb-head, th {
+  background:#faf7fc !important;
+  color:#3b2b45 !important;
+  border-color:#e8dfed !important;
+}
+.card-body, .admin-card-body { background:#fff !important; color:var(--text) !important; }
+.field-label, label { color:#51455b; }
+.inp, input, select, textarea, .search-bar, .history-search,
+.chat-general-bar input, .chat-bar input[type="text"] {
+  background:#fff !important;
+  color:#29232f !important;
+  border-color:#d8cde0 !important;
+}
+.inp:focus, input:focus, select:focus, textarea:focus,
+.chat-general-bar input:focus, .chat-bar input[type="text"]:focus {
+  border-color:#9b59bd !important;
+  box-shadow:0 0 0 3px rgba(116,47,160,.10) !important;
+}
+.inp::placeholder, input::placeholder, textarea::placeholder,
+.search-bar input::placeholder, .chat-general-bar input::placeholder { color:#8b8291 !important; opacity:1; }
+select option { background:#fff !important; color:#29232f !important; }
+.search-bar { background:#fff !important; }
+.search-bar input { color:#29232f !important; }
+
+/* Acciones: naranja de llamada a la acción, verde solo para acciones de contacto/éxito. */
+.btn:not(.danger):not(.warning-btn):not(.success):not(.info-btn):not(.ghost):not(#top-status-btn) {
+  background:linear-gradient(135deg,#f36a21,#e95713) !important;
+  color:#fff !important;
+  box-shadow:0 3px 9px rgba(233,87,19,.13) !important;
+}
+.btn:not(.danger):not(.warning-btn):not(.success):not(.info-btn):not(.ghost):not(#top-status-btn):hover { background:#d94d0d !important; }
+.btn.ghost, .ctrl-btn, .action-icon-btn {
+  background:#f6f1f9 !important;
+  color:#5f287e !important;
+  border-color:#dfd1e8 !important;
+}
+.btn.ghost:hover, .ctrl-btn:hover:not(:disabled), .action-icon-btn:hover { background:#eee3f4 !important; }
+.btn.success { background:#238b58 !important; color:#fff !important; }
+.btn.danger { background:#fff0f0 !important; color:#b93642 !important; border-color:#efc8cb !important; }
+.btn.warning-btn { background:#fff6e7 !important; color:#8b5a12 !important; border-color:#ecd8b5 !important; }
+.btn.info-btn { background:#eef5fb !important; color:#285d8c !important; border-color:#d1e1f0 !important; }
+
+/* Panel operativo y directorio de agentes. */
+#v-agents, #v-dashboard, #v-history { background:#f3f3f6 !important; }
+#v-agents .dash-overview-kicker, #v-agents .agents-kicker,
+#v-dashboard .dash-overview-kicker { color:#762fa0 !important; }
+#v-agents .dash-overview-title, #v-agents .agents-page-head h2,
+#v-dashboard .dash-overview-title { color:#2e2534 !important; }
+#v-agents .dash-overview-sub, #v-agents .agents-page-head p,
+#v-agents .agents-list-head span { color:#706577 !important; }
+#v-agents .dash-panel, #v-dashboard .dash-panel {
+  background:#fff !important;
+  border:1px solid #e6deeb !important;
+  box-shadow:0 4px 14px rgba(55,31,69,.055) !important;
+}
+#v-agents .dash-panel::before, #v-dashboard .dash-panel::before {
+  background:linear-gradient(90deg,#742fa0,#b65acb) !important;
+}
+#v-agents .dash-panel:nth-child(2)::before, #v-dashboard .dash-panel:nth-child(2)::before {
+  background:linear-gradient(90deg,#f36a21,#f5a04b) !important;
+}
+#v-agents .dash-panel .card-head, #v-dashboard .dash-panel .card-head {
+  background:#fff !important;
+  color:#3b2b45 !important;
+}
+#v-agents .dash-period-pill, #v-dashboard .dash-period-pill {
+  background:#f7f1fa !important;
+  border-color:#e6d9ee !important;
+  color:#68457a !important;
+}
+#v-agents .dash-total-line, #v-dashboard .dash-total-line {
+  background:linear-gradient(115deg,#f7f1fa,#fff) !important;
+  border-color:#e8deed !important;
+}
+#v-agents .dash-total-number, #v-dashboard .dash-total-number,
+#v-agents .dash-agent-name, #v-dashboard .dash-agent-name,
+#v-agents .dash-goal-name, #v-dashboard .dash-goal-name { color:#2e2534 !important; }
+#v-agents .dash-total-caption, #v-dashboard .dash-total-caption,
+#v-agents .dash-agent-metric span, #v-dashboard .dash-agent-metric span,
+#v-agents .dash-goal-bottom, #v-dashboard .dash-goal-bottom { color:#756b7d !important; }
+#v-agents .dash-total-mark, #v-dashboard .dash-total-mark {
+  background:#f1e7f7 !important; border:1px solid #e2cfea !important; color:#6c2c91 !important;
+}
+#v-agents .dash-panel:nth-child(2) .dash-total-mark,
+#v-dashboard .dash-panel:nth-child(2) .dash-total-mark {
+  background:#fff0e6 !important; border-color:#f5d2bc !important; color:#b34a12 !important;
+}
+#v-agents .dash-agent-row, #v-dashboard .dash-agent-row { border-color:#eee7f1 !important; }
+#v-agents .dash-agent-avatar, #v-dashboard .dash-agent-avatar,
+#v-agents .dash-goal-avatar, #v-dashboard .dash-goal-avatar {
+  background:#f0e5f7 !important; color:#702b99 !important; border-color:#dfc9eb !important;
+}
+#v-agents .dash-bar-track, #v-dashboard .dash-bar-track,
+#v-agents .dash-goal-track, #v-dashboard .dash-goal-track { background:#eee8f2 !important; border-color:#e4dbe9 !important; }
+#v-agents .dash-bar-fill, #v-dashboard .dash-bar-fill { background:linear-gradient(90deg,#742fa0,#b65acb) !important; }
+#v-agents .dash-goal-fill, #v-dashboard .dash-goal-fill { background:linear-gradient(90deg,#742fa0,#238b58) !important; }
+#v-agents .dash-goal-row, #v-dashboard .dash-goal-row { background:#fcfaff !important; border-color:#e7deec !important; }
+#v-agents .dash-empty, #v-dashboard .dash-empty { background:#faf7fc !important; color:#706577 !important; border-color:#dfd2e7 !important; }
+#v-agents .agents-list-card { background:#fff !important; border-color:#e6deeb !important; }
+#v-agents .agents-list-head { background:#faf7fc !important; color:#3b2b45 !important; }
+#v-agents .agent-state-card {
+  background:#fff !important; border-color:#e7deec !important;
+  box-shadow:0 2px 8px rgba(54,32,69,.035) !important;
+}
+#v-agents .agent-state-card:hover { background:#fdfaff !important; border-color:#cdb1dc !important; }
+#v-agents .agent-state-name { color:#2d2433 !important; }
+#v-agents .agent-state-status { color:#726779 !important; }
+#v-agents .agent-state-avatar { background-color:#f0e5f7 !important; color:#702b99 !important; border-color:#dfc9eb !important; }
+#v-agents .agent-state-phone { background:#eaf6ef !important; color:#176b46 !important; border-color:#cbe7d6 !important; }
+#v-agents .agent-phone-icon { color:#238b58 !important; }
+#v-agents .agent-phone-label { background:#eaf6ef !important; color:#176b46 !important; border-color:#cbe7d6 !important; }
+#v-agents .agent-state-call { background:#238b58 !important; color:#fff !important; border-color:#1d7d4e !important; box-shadow:0 3px 8px rgba(35,139,88,.12) !important; }
+#v-agents .agent-state-call:hover:not(:disabled) { background:#176f45 !important; }
+#v-agents .agent-state-call:disabled { background:#f1edf3 !important; color:#8a8290 !important; border-color:#e1d9e5 !important; }
+#v-agents .agent-state-card.is-admin { background:linear-gradient(115deg,#fffaf0,#fff 72%) !important; border-color:#e8d8b5 !important; }
+#v-agents .agent-state-card.is-admin .agent-state-avatar { background-color:#f7efd9 !important; color:#8a6b28 !important; border-color:#e9d9b6 !important; }
+#v-agents .agent-role-badge, .upm-role-badge { background:#f8f1df !important; color:#806329 !important; border-color:#e8d9b8 !important; }
+#v-agents .agent-self-badge { background:#f2e8f8 !important; color:#6e2d96 !important; border-color:#e2cfea !important; }
+#v-agents .agent-state-card.is-self { border-color:#c9b0db !important; }
+
+/* Audios del Mes: tarjetas claras, metadatos diferenciados y acciones evidentes. */
+#v-history .history-page-head { border-color:#e5ddea !important; }
+#v-history .history-heading-copy h2 { color:#2e2534 !important; }
+#v-history .history-heading-copy p { color:#706577 !important; }
+#v-history .history-eyebrow { color:#762fa0 !important; }
+#v-history .history-total { background:#f1e7f7 !important; color:#692b91 !important; border-color:#e2cfea !important; }
+#v-history .history-search { background:#fff !important; border-color:#d8cde0 !important; }
+#v-history .history-record {
+  background:#fff !important; border:1px solid #e6deeb !important;
+  box-shadow:0 3px 11px rgba(54,32,69,.045) !important;
+}
+#v-history .history-record:hover { background:#fff !important; border-color:#cdb1dc !important; }
+#v-history .history-record-head, #v-history .history-record-footer { border-color:#eee7f1 !important; }
+#v-history .history-record-title { color:#2e2534 !important; }
+#v-history .history-record-date { color:#786f80 !important; }
+#v-history .history-agent { background:#f1e7f7 !important; color:#692b91 !important; border-color:#e2cfea !important; }
+#v-history .history-meta-item { background:#faf7fc !important; border-color:#e9e0ee !important; }
+#v-history .history-meta-label { color:#766b7f !important; }
+#v-history .history-meta-value { color:#302737 !important; }
+#v-history .history-call-type-direct, #v-history .history-call-type-whatsapp,
+#v-history .history-audio-link { background:#eaf6ef !important; color:#176b46 !important; border-color:#cbe7d6 !important; }
+#v-history .history-record-actions .btn-dl-mini { background:#f4eef8 !important; color:#602487 !important; border-color:#e1d3e9 !important; }
+#v-history .history-record-actions .btn-dl-mini:hover { background:#ebdef2 !important; color:#4f1c75 !important; }
+#v-history .history-empty { background:#fff !important; color:#706577 !important; border-color:#d8cde0 !important; }
+
+/* Grabadora, chat y mensajería. */
+#v-recorder .card { background:#fff !important; border-color:#e6deeb !important; }
+#v-recorder .card-head { background:#faf7fc !important; color:#3b2b45 !important; }
+#v-recorder .rec-display { background:linear-gradient(145deg,#f8f2fb,#fff) !important; border-color:#e7dced !important; }
+#v-recorder .rec-time { color:#2e2534 !important; }
+#v-recorder .rec-status { background:#f2edf5 !important; color:#65566e !important; border-color:#ded2e5 !important; }
+#v-recorder .rec-status.recording { background:#fff0f0 !important; color:#bd3d49 !important; border-color:#f0c8cc !important; }
+#v-recorder .rec-status.paused { background:#fff6e7 !important; color:#8b5a12 !important; border-color:#ecd8b5 !important; }
+#v-recorder .ctrl-btn { background:#f6f1f9 !important; color:#602487 !important; border-color:#dfd1e8 !important; }
+#v-recorder .ctrl-btn.rec-btn { background:#fff0f0 !important; color:#bd4248 !important; border-color:#efc6c9 !important; }
+#v-recorder .ctrl-btn.pause-btn { background:#fff6e7 !important; color:#91620e !important; border-color:#efdfbd !important; }
+#v-recorder #btn-rec-stop { color:#602487 !important; border-color:#d9c7e4 !important; }
+.chat-layout, .chat-room, .msgs { background:#f5f3f7 !important; }
+.chat-sidebar, .chat-general-header, .chat-bar { background:#fff !important; }
+.chat-general-header { border-color:#e6deeb !important; }
+.msg.in .bubble { background:#fff !important; color:#29232f !important; border-color:#e5ddea !important; }
+.msg.out .bubble { background:#742fa0 !important; color:#fff !important; }
+.msg-author { color:#702b99 !important; }
+.msg-meta, .contact-preview, .contact-time { color:#81788a !important; }
+.voice-call-top { background:#f7f1fa !important; border-color:#e6deeb !important; }
+.voice-call-panel { background:#fff !important; }
+.voice-call-contact-btn { background:#f1e7f7 !important; color:#692b91 !important; border-color:#e2cfea !important; }
+.voice-call-contact-btn:hover { background:#742fa0 !important; color:#fff !important; border-color:#742fa0 !important; }
+
+/* Administración, perfil y pequeños detalles navideños. */
+.admin-card-head { background:#f5eff9 !important; color:#64268d !important; border-color:#e6dbea !important; }
+.admin-card-head span:last-child { color:#8b7b94 !important; }
+.admin-meta-card .admin-card-head { background:linear-gradient(110deg,#f3eafa,#fbf8fd) !important; color:#602487 !important; }
+.admin-meta-head-tag { background:#fff !important; color:#692b91 !important; border-color:#dfc9ec !important; }
+.admin-meta-intro, .admin-meta-list-wrap { background:#faf7fc !important; border-color:#e6deeb !important; }
+.admin-meta-list-head { background:#f5eff9 !important; color:#3b2b45 !important; border-color:#e6deeb !important; }
+.admin-meta-agent-name { color:#302737 !important; }
+.admin-meta-agent-avatar { background:#f0e5f7 !important; color:#702b99 !important; }
+.admin-list-box { background:#faf7fc !important; border-color:#e6deeb !important; }
+.admin-list-row { background:#fff !important; border-color:#e6deeb !important; color:#302737 !important; }
+.upm-banner { background:linear-gradient(125deg,#742fa0,#8e43b2 55%,#b65acb) !important; }
+.upm-banner.is-admin { background:linear-gradient(125deg,#8c713b,#a58a53 52%,#74603b) !important; }
+.upm-body, .user-profile-modal { background:#fff !important; }
+.upm-role-badge { background:#f8f1df !important; color:#806329 !important; border-color:#e8d9b8 !important; }
+.p-stat-box, .upm-goal-progress { background:#faf7fc !important; border-color:#e6deeb !important; }
+.upm-goal-heading { color:#302737 !important; }
+.upm-goal-caption { color:#706577 !important; }
+.holiday-pill { background:#fff7e9 !important; color:#8a6727 !important; border-color:#efdfbd !important; }
+#global-pinned-banner { background:#f2e8f8 !important; color:#542271 !important; border-color:#dfc9ec !important; }
+#toast { background:#34233f !important; color:#fff !important; }
+#msg-notif-popup { background:#fff !important; border-color:#742fa0 !important; }
+#offline-overlay { background:rgba(248,245,250,.96) !important; }
+
+/* Asegurar que los textos secundarios y las tablas mantengan contraste. */
+.page-sub, .stat-label, .stat-value, .field-label, .card-head,
+.admin-card-head, .history-meta-value, .history-meta-label,
+.dash-empty, .agents-empty { text-shadow:none !important; }
+td { background:#fff !important; color:#302737 !important; border-color:#eee7f1 !important; }
+th { color:#5d4b69 !important; }
+tr:hover td { background:#faf6fc !important; }
+.tag.purple { background:#f3eafa !important; color:#692b91 !important; border-color:#dfc9ec !important; }
+.tag.blue { background:#edf3fb !important; color:#315f91 !important; border-color:#d0dfef !important; }
+
+@media (max-width:767px) {
+  .sb-header { display:none !important; }
+  .sidebar { background:#fff !important; border-top:1px solid #e6deeb !important; }
+  .nav-item { color:#65566e !important; }
+  .nav-item.active { color:#702b99 !important; border-top:3px solid #f36a21 !important; border-left:0 !important; background:#f7f0fa !important; }
+  .topbar { padding-left:12px !important; padding-right:12px !important; }
+}
+
+
+
+/* =====================================================
+   WOW UI · AJUSTE FINAL DE COLOR Y FOTOS DE PERFIL
+   Las imágenes usan background-image inline; para no ocultarlas,
+   los avatares solo fijan background-color, nunca el shorthand background.
+   ===================================================== */
+:root {
+  color-scheme: light;
+  --bg: #f5f3f7;
+  --bg2: #ffffff;
+  --surface: #ffffff;
+  --surface-alt: #faf7fc;
+  --input-bg: #ffffff;
+  --input-focus: #ffffff;
+  --card-head-bg: #faf7fc;
+  --table-th-bg: #f3edf8;
+  --chat-sb-bg: #fbf9fc;
+  --chat-bar-bg: #ffffff;
+  --hover-bg: #f5eef9;
+  --border: #e7dfeb;
+  --border2: #d6c9df;
+  --text: #2b2430;
+  --muted: #6f6577;
+  --muted2: #8a8191;
+  --p: #6f2d91;
+  --p2: #592375;
+  --p3: #a650bd;
+  --p-glow: rgba(111,45,145,.11);
+  --success: #238653;
+  --danger: #cc4c55;
+  --warning: #a87320;
+  --info: #347b9c;
+  --wsp: #198b58;
+  --shadow-sm: 0 2px 8px rgba(55,31,68,.045);
+  --shadow-md: 0 12px 28px rgba(55,31,68,.09);
+  --scroll-thumb: #cbbfd2;
+}
+
+body, #app, .main, .content, .view { background-color:var(--bg); color:var(--text); }
+.sidebar { background:#fff !important; border-right-color:#e6deeb !important; box-shadow:4px 0 20px rgba(57,31,69,.045) !important; }
+.sb-header { background:linear-gradient(135deg,#672783,#78369a) !important; }
+.sb-logo { background:linear-gradient(145deg,#f4772d,#e95d18) !important; box-shadow:0 3px 9px rgba(239,102,35,.18) !important; }
+.topbar { background:linear-gradient(105deg,#6b2a8d,#76379b) !important; border-bottom-color:#5c2479 !important; box-shadow:0 2px 10px rgba(75,31,96,.10) !important; }
+.topbar::after { background:linear-gradient(90deg,#f36c25 0%,#f6a05d 27%,rgba(255,255,255,.2) 70%,transparent 100%) !important; }
+.nav-item { color:#62566a !important; }
+.nav-item:hover { background:#f7f1fa !important; color:#572372 !important; }
+.nav-item.active { background:#f2e9f7 !important; color:#632782 !important; border-left-color:#f06a25 !important; }
+.nav-item.active svg { color:#632782 !important; }
+.user-card { background:#faf7fc !important; border-color:#ebe2ef !important; }
+.user-card:hover { background:#f4ebf8 !important; border-color:#d9c3e4 !important; }
+.user-info strong { color:#302638 !important; }
+.nav-section { color:#94879c !important; }
+
+.content, .view, #v-agents, #v-dashboard, #v-history { background:#f5f3f7 !important; }
+.card, .admin-card, .stat-card, .agents-list-card, .dash-panel, .user-profile-modal,
+.voice-call-panel, .chat-layout { border-color:#e7dfeb !important; box-shadow:0 3px 12px rgba(55,31,68,.045) !important; }
+.card-head, .admin-card-head, .agents-list-head, .chat-general-header, th { background:#faf7fc !important; color:#3c3044 !important; border-color:#ebe3ef !important; }
+.field-label, label { color:#594e61; }
+.inp, input, select, textarea, .search-bar, .history-search { border-color:#d9cde1 !important; }
+.inp:focus, input:focus, select:focus, textarea:focus, .search-bar:focus-within { border-color:#a66abb !important; box-shadow:0 0 0 3px rgba(111,45,145,.09) !important; }
+.btn:not(.danger):not(.warning-btn):not(.success):not(.info-btn):not(.ghost):not(#top-status-btn) {
+  background:linear-gradient(135deg,#f4772d,#e95f1b) !important;
+  box-shadow:0 3px 8px rgba(233,95,27,.12) !important;
+}
+.btn:not(.danger):not(.warning-btn):not(.success):not(.info-btn):not(.ghost):not(#top-status-btn):hover { background:#d95112 !important; }
+.btn.ghost, .ctrl-btn, .action-icon-btn { background:#f6f0f9 !important; color:#622881 !important; border-color:#e3d5eb !important; }
+.btn.ghost:hover, .ctrl-btn:hover:not(:disabled), .action-icon-btn:hover { background:#eee3f4 !important; }
+.btn.success { background:#238653 !important; }
+.btn.danger { background:#fff1f1 !important; color:#b83b46 !important; border-color:#f0d0d2 !important; }
+
+/* Directorio: la foto queda visible inmediatamente al cargar su URL. */
+#v-agents .agent-state-avatar {
+  background-color:#f0e5f7 !important;
+  background-position:center !important;
+  background-size:cover !important;
+  background-repeat:no-repeat !important;
+  border:1px solid #dfc9eb !important;
+  box-shadow:0 1px 4px rgba(71,34,87,.08);
+}
+#v-agents .agent-state-avatar.has-photo { background-color:transparent !important; }
+#v-agents .agent-state-card.is-admin .agent-state-avatar { background-color:#f7efd9 !important; border-color:#e9d9b6 !important; }
+#v-agents .agent-state-card { border-color:#e8e0ec !important; box-shadow:0 2px 8px rgba(55,31,68,.035) !important; }
+#v-agents .agent-state-card:hover { border-color:#cfb2dc !important; box-shadow:0 5px 14px rgba(75,37,96,.07) !important; }
+#v-agents .agent-state-card.is-admin { background:linear-gradient(110deg,#fffaf0,#fff 70%) !important; border-color:#e9d9b6 !important; }
+#v-agents .agent-state-card.is-self { border-color:#d6bde3 !important; }
+#v-agents .agent-profile-hint { color:#82509a !important; }
+#v-agents .agent-state-phone { background:#edf7f0 !important; color:#176b46 !important; border-color:#d1e8d9 !important; }
+#v-agents .agent-state-call { background:linear-gradient(135deg,#238653,#1c7548) !important; color:#fff !important; border-color:#1c7548 !important; box-shadow:0 2px 7px rgba(35,134,83,.13) !important; }
+#v-agents .agent-state-call:disabled { background:#f0edf2 !important; color:#8c8491 !important; border-color:#e2dce5 !important; box-shadow:none !important; }
+#v-agents .agent-role-badge, .upm-role-badge { background:#f8f1df !important; color:#806329 !important; border-color:#eadbb9 !important; }
+#v-agents .agent-self-badge { background:#f2e9f7 !important; color:#682b87 !important; border-color:#e1cfeb !important; }
+
+/* Panel y metas: acentos diferenciados, sin saturar las tarjetas. */
+#v-agents .dash-panel, #v-dashboard .dash-panel { background:#fff !important; border-color:#e8e0ec !important; }
+#v-agents .dash-panel::before, #v-dashboard .dash-panel::before { background:linear-gradient(90deg,#6f2d91,#a650bd) !important; }
+#v-agents .dash-panel:nth-child(2)::before, #v-dashboard .dash-panel:nth-child(2)::before { background:linear-gradient(90deg,#f4772d,#f6a05d) !important; }
+#v-agents .dash-total-line, #v-dashboard .dash-total-line { background:linear-gradient(115deg,#f8f3fa,#fff) !important; border-color:#ebe2ef !important; }
+#v-agents .dash-total-mark, #v-dashboard .dash-total-mark { background:#f2e9f7 !important; color:#652980 !important; border-color:#e4d3ec !important; }
+#v-agents .dash-panel:nth-child(2) .dash-total-mark, #v-dashboard .dash-panel:nth-child(2) .dash-total-mark { background:#fff1e8 !important; color:#ad4c18 !important; border-color:#f4d7c5 !important; }
+#v-agents .dash-goal-fill, #v-dashboard .dash-goal-fill { background:linear-gradient(90deg,#6f2d91,#238653) !important; }
+
+/* Perfil y grabadora: violeta como identidad, dorado reservado al admin. */
+.upm-banner { background:linear-gradient(125deg,#64267f,#7a3899 60%,#9b54b1) !important; }
+.upm-banner.is-admin { background:linear-gradient(125deg,#78613a,#a58a53 58%,#7e6b45) !important; }
+.upm-avatar { border-color:#fff !important; box-shadow:0 2px 12px rgba(54,28,70,.16) !important; }
+.p-stat-box, .upm-goal-progress { background:#faf7fc !important; border-color:#e9e0ee !important; }
+#v-recorder .rec-display { background:linear-gradient(145deg,#faf5fc,#fff) !important; border-color:#eadfed !important; }
+#v-recorder .ctrl-btn { background:#f5eef8 !important; color:#642783 !important; border-color:#e2d5e9 !important; }
+#v-recorder .ctrl-btn.rec-btn { background:#fff0f0 !important; color:#c34850 !important; border-color:#f0cfd1 !important; }
+#v-recorder .ctrl-btn.pause-btn { background:#fff6e8 !important; color:#996517 !important; border-color:#efdfbf !important; }
+
+/* Chat, auditoría y administración: coherencia cromática en todo el CRM. */
+#v-history .history-record { background:#fff !important; border-color:#e8e0ec !important; }
+#v-history .history-meta-item { background:#faf7fc !important; border-color:#ece4ef !important; }
+#v-history .history-total { background:#f2e9f7 !important; color:#652980 !important; border-color:#e3d2eb !important; }
+.msg.out .bubble { background:#6f2d91 !important; }
+.msg.in .bubble { background:#fff !important; border-color:#e8e0ec !important; }
+.admin-card-head { background:#f7f0fa !important; color:#632782 !important; }
+.admin-meta-card .admin-card-head { background:linear-gradient(110deg,#f1e7f7,#fbf8fc) !important; color:#60247f !important; }
+#global-pinned-banner { background:#f2e9f7 !important; color:#552172 !important; border-color:#e2d1eb !important; }
+#toast { background:#35213f !important; color:#fff !important; }
+
+@media (max-width:767px) {
+  .sidebar { background:#fff !important; border-top-color:#e7dfeb !important; }
+  .nav-item.active { background:#f3eaf8 !important; border-top-color:#f4772d !important; }
 }
 
 </style>
@@ -1565,13 +2673,13 @@ body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:
 
     <nav class="sb-nav">
       <div class="nav-section">Operación</div>
-      <div class="nav-item" id="nav-dashboard" onclick="goto('dashboard',this)">
-        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8v-6m4 6V9"/></svg>
-        <span>Resumen</span>
-      </div>
       <div class="nav-item active" id="nav-agents" onclick="goto('agents',this)">
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2m7-10a4 4 0 100-8 4 4 0 000 8zm13 10v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
-        <span>Agentes (estado)</span>
+        <span>Panel operativo</span>
+      </div>
+      <div class="nav-item" id="nav-profile" onclick="goto('profile',this)">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M20 21a8 8 0 0 0-16 0m8-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg>
+        <span>Mi perfil</span>
       </div>
       <div class="nav-item" id="nav-chat" onclick="goto('chat',this)">
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
@@ -1606,17 +2714,12 @@ body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:
   <main class="main">
     <header class="topbar">
       <div>
-        <div class="page-title" id="page-title">Agentes (estado)</div>
-        <div class="page-sub" id="page-sub">Disponibilidad y llamadas internas de voz</div>
+        <div class="page-title" id="page-title">Panel operativo</div>
+        <div class="page-sub" id="page-sub">Resumen, metas, disponibilidad y contacto del equipo</div>
       </div>
       <div style="display:flex;align-items:center;gap:10px;">
-        <!-- BOTÓN DE CAMBIO DE TEMA (OSCURO / CLARO) -->
-        <button id="theme-toggle-btn" class="theme-toggle-btn" onclick="toggleTheme()" title="Alternar entre Modo Oscuro y Modo Claro">
-          ☀️ Claro
-        </button>
-
         <!-- BOTÓN DE ESTADO MANUAL (TOPBAR) -->
-        <button id="top-status-btn" class="btn sm" style="background:var(--border2); color:white; border:none; display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700;" onclick="toggleStatusManual()">
+        <button id="top-status-btn" class="btn sm" style="background:var(--tag-purple-bg); color:var(--p2); border:1px solid var(--tag-purple-border); display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700;" onclick="toggleStatusManual()">
           <span class="status-dot-offline"></span> Desconectado
         </button>
 
@@ -1643,39 +2746,18 @@ body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:
     <div class="content">
       <!-- VISTA PRINCIPAL: AGENTES Y LLAMADAS INTERNAS -->
       <div class="view active" id="v-agents">
-        <section class="agents-page">
-          <div class="agents-page-head">
-            <div>
-              <div class="agents-kicker">INTERCONEXIONES 360</div>
-              <h2>Agentes (estado)</h2>
-              <p>Consulta quién está disponible y llama directamente desde aquí.</p>
-            </div>
-            <button class="btn sm ghost" type="button" onclick="renderPresenceUI()">↻ Actualizar vista</button>
-          </div>
-          <div class="agents-summary">
-            <div class="agents-summary-item"><span class="agents-summary-dot online"></span><strong id="agents-online-count">0</strong><span>Disponibles</span></div>
-            <div class="agents-summary-item"><span class="agents-summary-dot recording"></span><strong id="agents-recording-count">0</strong><span>Grabando</span></div>
-            <div class="agents-summary-item"><span class="agents-summary-dot offline"></span><strong id="agents-offline-count">0</strong><span>Desconectados</span></div>
-          </div>
-          <div class="agents-list-card">
-            <div class="agents-list-head"><strong>Equipo</strong><span>Las llamadas funcionan entre usuarios conectados al CRM</span></div>
-            <div id="agents-list" class="agents-list">
-              <div class="agents-empty">Sincronizando estados…</div>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <!-- VISTA: RESUMEN DE LLAMADAS -->
-      <div class="view" id="v-dashboard">
         <section class="dash-overview">
           <div class="dash-overview-head">
             <div>
-              <div class="dash-overview-kicker">INTERCONEXIONES 360 · OPERACIÓN</div>
-              <h2 class="dash-overview-title">Resumen de llamadas</h2>
-              <p class="dash-overview-sub">Seguimiento de producción diaria y avance de objetivos mensuales del equipo.</p>
+              <div class="dash-overview-kicker">INTERCONEXIONES 360 · OPERACIÓN · 🎄 EDICIÓN NAVIDEÑA</div>
+              <h2 class="dash-overview-title">Resumen de equipo y llamadas</h2>
+              <p class="dash-overview-sub">Producción del día, metas mensuales y disponibilidad del equipo en una sola vista.</p>
             </div>
             <div class="dash-period-pill"><span class="pulse-dot"></span><span id="dash-month-label">Mes actual</span></div>
+          </div>
+          <div class="panel-section-caption">
+            <span class="panel-section-index">01</span>
+            <div><strong>Rendimiento del equipo</strong><small>Producción diaria y cumplimiento de objetivos del mes</small></div>
           </div>
           <div class="dash-panels-grid">
             <section class="card dash-panel">
@@ -1708,6 +2790,27 @@ body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:
                 </div>
               </div>
             </section>
+          </div>
+        </section>
+        <section class="agents-page">
+          <div class="agents-page-head">
+            <div>
+              <div class="agents-kicker">INTERCONEXIONES 360</div>
+              <h2>Equipo de trabajo</h2>
+              <p>Selecciona el nombre o la foto para consultar su actividad, sus llamadas y el avance de su meta.</p>
+            </div>
+            <button class="btn sm ghost" type="button" onclick="renderPresenceUI()">↻ Actualizar equipo</button>
+          </div>
+          <div class="agents-summary">
+            <div class="agents-summary-item"><span class="agents-summary-dot online"></span><strong id="agents-online-count">0</strong><span>Disponibles</span></div>
+            <div class="agents-summary-item"><span class="agents-summary-dot recording"></span><strong id="agents-recording-count">0</strong><span>Grabando</span></div>
+            <div class="agents-summary-item"><span class="agents-summary-dot offline"></span><strong id="agents-offline-count">0</strong><span>Desconectados</span></div>
+          </div>
+          <div class="agents-list-card">
+            <div class="agents-list-head"><div><strong>Directorio del equipo</strong><small>Estado y formas de contacto</small></div><span>Toca un perfil para ver su avance</span></div>
+            <div id="agents-list" class="agents-list">
+              <div class="agents-empty">Sincronizando estados…</div>
+            </div>
           </div>
         </section>
       </div>
@@ -2360,6 +3463,7 @@ body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:
         </div>
       </div>
       <h3 id="upm-name" style="font-size:19px; font-weight:900; color:var(--text);">Agente</h3>
+      <span id="upm-role-badge" class="upm-role-badge" style="display:none;">ADMINISTRADOR</span>
       <div id="upm-status" style="font-size:12px; font-weight:700; margin-top:4px; display:flex; align-items:center; justify-content:center; gap:6px;"></div>
       <p id="upm-bio" style="font-size:13px; color:var(--muted); margin-top:10px; background:var(--surface-alt); padding:8px 12px; border-radius:8px; border:1px solid var(--border);"></p>
 
@@ -2377,6 +3481,12 @@ body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:
           <span>Total</span>
         </div>
       </div>
+
+      <section id="upm-goal-progress" class="upm-goal-progress" style="display:none;" aria-live="polite">
+        <div class="upm-goal-heading"><span>Avance de meta mensual</span><strong id="upm-goal-values">0 / 0</strong></div>
+        <div class="upm-goal-track"><div id="upm-goal-bar" class="upm-goal-fill" style="width:0%;"></div></div>
+        <p id="upm-goal-caption" class="upm-goal-caption"></p>
+      </section>
 
       <div id="upm-actions" style="display:flex; gap:10px; margin-top:18px;">
         <button class="btn ghost" id="upm-btn-photo" style="flex:1;" onclick="viewModalUserPhoto()">👁️ Ver Foto</button>
@@ -2540,46 +3650,7 @@ body:not(.light-mode) .voice-call-contact-btn:hover { background:#0084ff; color:
 <script>
 /* global firebase, MediaRecorder, Notification */
 
-// ==========================================
-// GESTIÓN DE MODO OSCURO / MODO CLARO
-// ==========================================
-function initTheme() {
-  const savedTheme = localStorage.getItem('crm_theme_mode') || 'dark';
-  applyTheme(savedTheme, false);
-}
-
-function applyTheme(mode, reRenderCharts = true) {
-  const isLight = mode === 'light';
-  if (isLight) {
-    document.body.classList.add('light-mode');
-  } else {
-    document.body.classList.remove('light-mode');
-  }
-  localStorage.setItem('crm_theme_mode', mode);
-
-  const btn = document.getElementById('theme-toggle-btn');
-  if (btn) {
-    btn.innerHTML = isLight ? '🌙 Oscuro' : '☀️ Claro';
-    btn.title = isLight ? 'Cambiar a Modo Oscuro' : 'Cambiar a Modo Claro';
-  }
-
-  if (reRenderCharts && document.getElementById('v-dashboard')?.classList.contains('active')) {
-    renderDashboardCharts();
-  }
-}
-
-function toggleTheme() {
-  const isCurrentlyLight = document.body.classList.contains('light-mode');
-  applyTheme(isCurrentlyLight ? 'dark' : 'light', true);
-}
-
-window.addEventListener('storage', event => {
-  if (event.key === 'crm_theme_mode' && (event.newValue === 'light' || event.newValue === 'dark')) {
-    applyTheme(event.newValue, true);
-  }
-});
-
-initTheme();
+// Apariencia fija inspirada en la referencia WOW: sin selector ni persistencia de tema.
 
 // ==========================================
 // A. VARIABLES GLOBALES Y CONFIGURACIÓN
@@ -2604,7 +3675,7 @@ let crmAudioCacheLoadPromise = null;
 let crmRecentAudioIds = new Set();
 let crmAudioCacheChannel = null;
 
-let myProfile = { name: 'Cargando...', avatarUrl: '', bio: '' };
+let myProfile = { name: 'Cargando...', avatarUrl: '', bio: '', phone: '' };
 let allProfilesCache = {};
 let avatarResolveJobs = new Map();
 let profileFetchJobs = new Map();
@@ -2666,6 +3737,13 @@ function isAdminUser() {
   return Boolean(CUP && CUP.name && CUP.name.toLowerCase() === 'admin');
 }
 
+function presenceTimeMillis(value) {
+  if (value && typeof value.toMillis === 'function') return value.toMillis();
+  if (value && typeof value.toDate === 'function') return value.toDate().getTime();
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
 // La interfaz necesita mostrar también a quienes están desconectados.
 // Firestore solo escucha documentos online=true; los perfiles completan la lista offline.
 function rebuildCurrentAgentsFromPresence() {
@@ -2674,11 +3752,12 @@ function rebuildCurrentAgentsFromPresence() {
     const active = onlinePresenceByUid.get(uid) || null;
     merged.set(uid, {
       uid,
+      ...(profile || {}),
       ...(active || {}),
       name: (active && active.name) || (profile && profile.name) || 'Agente',
       online: Boolean(active && active.online === true),
       status: (active && active.status) || 'offline',
-      lastSeen: (active && Number(active.lastSeen)) || 0
+      lastSeen: active ? presenceTimeMillis(active.lastSeen) : 0
     });
   });
   onlinePresenceByUid.forEach((presence, uid) => {
@@ -3011,7 +4090,9 @@ auth.onAuthStateChanged(async (user) => {
     });
 
     await loadMyProfile(user.email, capName);
-    changeMyStatus('offline');
+    // Al iniciar sesión, el usuario entra disponible y aparece en el directorio.
+    // Se conserva el heartbeat existente; no se agrega ningún listener adicional.
+    changeMyStatus('online');
     initListeners();
     initVoiceCalling();
     if (isAdminUser()) listenAdminMicMonitorAgents();
@@ -3046,8 +4127,8 @@ function changeMyStatus(newStatus) {
   if (newStatus === 'offline') {
     overlay.classList.add('show');
     topBtn.innerHTML = '<span class="status-dot-offline" style="margin-right:6px;"></span> Desconectado';
-    topBtn.style.background = 'var(--border2)';
-    topBtn.style.color = 'white';
+    topBtn.style.background = 'var(--tag-purple-bg)';
+    topBtn.style.color = 'var(--p2)';
     topBtn.disabled = false;
     sbStatus.innerHTML = '<span class="status-dot-offline" style="margin-right:4px;"></span> Desconectado';
   } else if (newStatus === 'online') {
@@ -3122,7 +4203,8 @@ async function loadMyProfile(email, expectedName) {
         name: data.name || expectedName || myProfile.name,
         avatarUrl: data.avatarUrl || data.avatarURL || data.photoURL || data.photoUrl || '',
         avatarPath: data.avatarPath || data.avatarStoragePath || data.photoPath || '',
-        bio: data.bio || ''
+        bio: data.bio || '',
+        phone: data.phone || data.telefono || data.celular || data.phoneNumber || data.mobile || ''
       };
       if (data.name !== expectedName) {
         await ref.set({ name: expectedName }, { merge: true });
@@ -3133,6 +4215,8 @@ async function loadMyProfile(email, expectedName) {
       await ref.set({ name: myProfile.name, avatarUrl: '', avatarPath: '', bio: '' });
     }
     allProfilesCache[CU.uid] = { ...(allProfilesCache[CU.uid] || {}), ...myProfile };
+    rebuildCurrentAgentsFromPresence();
+    renderPresenceUI();
     applyProfileToDOM();
     if (lastFeedSnapshot) renderFeedSnapshot(lastFeedSnapshot);
   } catch (error) {
@@ -3476,19 +4560,45 @@ function findUidByName(name) {
 
 function getAgentCallStats(agentName) {
   const normTarget = normalizeAgente(agentName);
-  const dToday = new Date();
-  const hoyStr = `${dToday.getDate().toString().padStart(2,'0')}/${(dToday.getMonth()+1).toString().padStart(2,'0')}`;
-  const currMonthStr = (dToday.getMonth() + 1).toString().padStart(2, '0');
-
+  const now = new Date();
   let hoy = 0, mes = 0, total = 0;
-  histAll.forEach(h => {
-    if (normalizeAgente(h.agente) === normTarget) {
-      total++;
-      if (h.fecha && h.fecha.startsWith(hoyStr)) hoy++;
-      if (h.fecha && h.fecha.split(' ')[0].split('/')[1] === currMonthStr) mes++;
+
+  // El perfil se calcula únicamente con histAll, que ya está en la caché local.
+  // Abrir un perfil no genera lecturas adicionales en Firestore.
+  (Array.isArray(histAll) ? histAll : []).forEach(record => {
+    if (normalizeAgente(record.agente) !== normTarget) return;
+    total++;
+    const date = getDashboardAudioDate(record);
+    if (date && !Number.isNaN(date.getTime())) {
+      if (date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()) {
+        mes++;
+        if (date.getDate() === now.getDate()) hoy++;
+      }
+      return;
+    }
+
+    // Compatibilidad con registros antiguos que solo guardaron DD/MM.
+    const rawDate = String(record.fecha || '').trim();
+    const dayMonth = rawDate.match(/^(\d{1,2})\/(\d{1,2})/);
+    if (dayMonth) {
+      const day = Number(dayMonth[1]);
+      const month = Number(dayMonth[2]) - 1;
+      if (month === now.getMonth()) {
+        mes++;
+        if (day === now.getDate()) hoy++;
+      }
     }
   });
   return { hoy, mes, total };
+}
+
+function getAgentMonthlyGoal(agentName) {
+  const targetKey = normalizeAgente(agentName);
+  const entries = Object.entries((adminConfigState && adminConfigState.customMetas) || {});
+  const match = entries.find(([name]) => normalizeAgente(name) === targetKey);
+  if (!match) return null;
+  const target = Number(match[1]);
+  return Number.isFinite(target) && target > 0 ? target : null;
 }
 
 function openUserProfile(uid, fallbackName = 'Agente') {
@@ -3503,6 +4613,13 @@ function openUserProfile(uid, fallbackName = 'Agente') {
     avatarPath: getProfileAvatarStoragePath(prof),
     bio: prof.bio || 'Agente de Interconexiones 360 · BackOffice CRM'
   };
+
+  const profileRole = String(prof.role || prof.rol || prof.tipo || '').toLowerCase();
+  const isAdminProfile = displayName.trim().toLowerCase() === 'admin' || profileRole === 'admin' || profileRole.includes('administrador');
+  const profileBanner = document.querySelector('.user-profile-modal .upm-banner');
+  const roleBadge = document.getElementById('upm-role-badge');
+  if (profileBanner) profileBanner.classList.toggle('is-admin', isAdminProfile);
+  if (roleBadge) roleBadge.style.display = isAdminProfile ? 'inline-flex' : 'none';
 
   const avEl = document.getElementById('upm-av');
   const letEl = document.getElementById('upm-av-letter');
@@ -3554,9 +4671,37 @@ function openUserProfile(uid, fallbackName = 'Agente') {
   }
 
   const stats = getAgentCallStats(displayName);
-  document.getElementById('upm-calls-hoy').textContent = stats.hoy;
-  document.getElementById('upm-calls-mes').textContent = stats.mes;
-  document.getElementById('upm-calls-total').textContent = stats.total;
+  document.getElementById('upm-calls-hoy').textContent = stats.hoy.toLocaleString('es-PE');
+  document.getElementById('upm-calls-mes').textContent = stats.mes.toLocaleString('es-PE');
+  document.getElementById('upm-calls-total').textContent = stats.total.toLocaleString('es-PE');
+
+  const goalPanel = document.getElementById('upm-goal-progress');
+  const goalValues = document.getElementById('upm-goal-values');
+  const goalBar = document.getElementById('upm-goal-bar');
+  const goalCaption = document.getElementById('upm-goal-caption');
+  if (goalPanel && goalValues && goalBar && goalCaption) {
+    const monthlyGoal = isAdminProfile ? null : getAgentMonthlyGoal(displayName);
+    if (isAdminProfile) {
+      goalPanel.style.display = 'none';
+    } else {
+      goalPanel.style.display = 'block';
+      if (monthlyGoal) {
+        const percentage = Math.min(100, Math.round((stats.mes / monthlyGoal) * 100));
+        const remaining = Math.max(0, monthlyGoal - stats.mes);
+        goalValues.textContent = `${stats.mes.toLocaleString('es-PE')} / ${monthlyGoal.toLocaleString('es-PE')}`;
+        goalBar.style.width = `${percentage}%`;
+        goalCaption.textContent = remaining === 0
+          ? `Meta mensual alcanzada · ${percentage}%`
+          : `${percentage}% completado · faltan ${remaining.toLocaleString('es-PE')} llamadas`;
+        goalPanel.classList.toggle('is-complete', remaining === 0);
+      } else {
+        goalValues.textContent = `${stats.mes.toLocaleString('es-PE')} llamadas`;
+        goalBar.style.width = '0%';
+        goalPanel.classList.remove('is-complete');
+        goalCaption.textContent = 'Todavía no hay una meta mensual asignada a este agente.';
+      }
+    }
+  }
 
   document.getElementById('upm-btn-photo').style.display = modalTargetUser.avatarUrl ? 'flex' : 'none';
   // El perfil ya no ofrece mensajería privada; se conserva únicamente
@@ -3628,8 +4773,9 @@ function showToast(msg, icon='') {
 }
 
 function goto(viewId, element) {
+  if (viewId === 'dashboard') viewId = 'agents'; // Compatibilidad con comandos antiguos del administrador.
   if (viewId === 'admin' && !isAdminUser()) viewId = 'agents';
-  const allowedViews = new Set(['dashboard', 'agents', 'chat', 'recorder', 'history', 'admin']);
+  const allowedViews = new Set(['agents', 'profile', 'chat', 'recorder', 'history', 'admin']);
   if (!allowedViews.has(viewId)) viewId = 'agents';
   document.querySelectorAll('.view').forEach(view => view.classList.remove('active'));
   const target = document.getElementById('v-' + viewId);
@@ -3640,8 +4786,8 @@ function goto(viewId, element) {
   if (navEl) navEl.classList.add('active');
 
   const titles = {
-    dashboard: { t:'Resumen de llamadas', s:'Producción diaria y metas mensuales del equipo' },
-    agents: { t:'Agentes (estado)', s:'Disponibilidad y llamadas internas de voz' },
+    agents: { t:'Panel operativo', s:'Resumen, metas, disponibilidad y contacto del equipo' },
+    profile: { t:'Mi perfil', s:'Actualiza tu información y teléfono de contacto' },
     chat: { t:'Chat General', s:'Comunicación para todo el equipo' },
     recorder: { t:'Grabadora', s:'Registro de llamadas y contratos de voz' },
     history: { t:'Audios del Mes', s:'Grabaciones y datos de llamadas del mes actual' },
@@ -3653,14 +4799,13 @@ function goto(viewId, element) {
     if (titleEl) titleEl.textContent = titles[viewId].t;
     if (subEl) subEl.textContent = titles[viewId].s;
   }
-  if (viewId === 'dashboard') {
+  if (viewId === 'agents') {
     renderDashboardCharts();
+    renderPresenceUI();
   } else if (viewId === 'chat') {
     unreadGeneral = {};
     updateGlobalChatBadge();
     renderChatMessages();
-  } else if (viewId === 'agents') {
-    renderPresenceUI();
   } else if (viewId === 'history') {
     filterHist();
   }
@@ -4934,7 +6079,7 @@ function crmRefreshAudioViews() {
   const total = document.getElementById('stat-total');
   if (total) total.textContent = histAll.length.toLocaleString('es-PE');
   if (document.getElementById('v-history')?.classList.contains('active')) filterHist();
-  if (document.getElementById('v-dashboard')?.classList.contains('active')) renderDashboardCharts();
+  if (document.getElementById('v-agents')?.classList.contains('active')) renderDashboardCharts();
   updateMyProfileStats();
 }
 
@@ -5345,7 +6490,7 @@ function applyAdminConfigToUI() {
   renderAdminBanSection();
   checkIfCurrentUserIsBanned();
   renderPresenceUI();
-  if (document.getElementById('v-dashboard')?.classList.contains('active')) renderDashboardCharts();
+  if (document.getElementById('v-agents')?.classList.contains('active')) renderDashboardCharts();
 }
 
 function populateAdminTargetSelect() {
@@ -5379,56 +6524,138 @@ function updateMyProfileStats() {
   if (elTot) elTot.textContent = stats.total;
 }
 
+function getAgentContactPhone(agent) {
+  const profile = (agent && allProfilesCache && allProfilesCache[agent.uid]) || {};
+  const candidates = [
+    agent && agent.phone, agent && agent.telefono, agent && agent.celular,
+    agent && agent.phoneNumber, agent && agent.mobile,
+    profile.phone, profile.telefono, profile.celular, profile.phoneNumber, profile.mobile
+  ];
+  return String(candidates.find(value => value != null && String(value).trim()) || '').trim().slice(0, 25);
+}
+
+function formatAgentPhone(phone) {
+  const raw = String(phone || '').trim();
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 9) return digits.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
+  if (digits.length === 11 && digits.startsWith('51')) return `+51 ${digits.slice(2,5)} ${digits.slice(5,8)} ${digits.slice(8)}`;
+  return raw;
+}
+
+function agentPhoneHref(phone) {
+  const raw = String(phone || '').trim();
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length < 7) return '';
+  if (raw.startsWith('+')) return `+${digits}`;
+  if (digits.length === 9) return `+51${digits}`;
+  if (digits.length === 11 && digits.startsWith('51')) return `+${digits}`;
+  return digits;
+}
+
 function renderPresenceUI() {
   const list = document.getElementById('agents-list');
   const now = Date.now();
-  const processed = currentAgents.map(agent => {
-    const fresh = Boolean(agent.lastSeen && (now - Number(agent.lastSeen) < PRESENCE_FRESH_MS));
+  const processed = (Array.isArray(currentAgents) ? currentAgents : []).map(agent => {
+    const lastSeen = presenceTimeMillis(agent.lastSeen);
+    const fresh = Boolean(lastSeen && (now - lastSeen < PRESENCE_FRESH_MS));
     let status = agent.status || (agent.online ? 'online' : 'offline');
     if (!fresh) status = 'offline';
     if (status !== 'recording' && status !== 'online') status = 'offline';
-    return { ...agent, finalStatus: status, isOnline: status !== 'offline' };
+    return { ...agent, lastSeen, finalStatus: status, isOnline: status !== 'offline' };
   });
 
-  const visibleAgents = processed.filter(agent => agent.uid && (!CU || agent.uid !== CU.uid));
+  // Incluye todos los perfiles registrados, también al usuario actual.
+  const visibleAgents = processed.filter(agent => Boolean(agent.uid));
   const onlineCount = visibleAgents.filter(agent => agent.finalStatus === 'online').length;
   const recordingCount = visibleAgents.filter(agent => agent.finalStatus === 'recording').length;
   const offlineCount = visibleAgents.length - onlineCount - recordingCount;
   const onlineEl = document.getElementById('agents-online-count');
   const recordingEl = document.getElementById('agents-recording-count');
   const offlineEl = document.getElementById('agents-offline-count');
-  if (onlineEl) onlineEl.textContent = onlineCount;
-  if (recordingEl) recordingEl.textContent = recordingCount;
-  if (offlineEl) offlineEl.textContent = offlineCount;
+  if (onlineEl) onlineEl.textContent = onlineCount.toLocaleString('es-PE');
+  if (recordingEl) recordingEl.textContent = recordingCount.toLocaleString('es-PE');
+  if (offlineEl) offlineEl.textContent = offlineCount.toLocaleString('es-PE');
 
   visibleAgents.sort((a, b) => {
     const order = { recording: 0, online: 1, offline: 2 };
     const delta = order[a.finalStatus] - order[b.finalStatus];
-    return delta || String(a.name || '').localeCompare(String(b.name || ''));
+    if (delta) return delta;
+    const aSelf = CU && a.uid === CU.uid ? 0 : 1;
+    const bSelf = CU && b.uid === CU.uid ? 0 : 1;
+    return aSelf - bSelf || String(a.name || '').localeCompare(String(b.name || ''), 'es');
   });
 
   if (list) {
     if (!visibleAgents.length) {
-      list.innerHTML = '<div class="agents-empty">No hay otros agentes registrados todavía.</div>';
+      list.innerHTML = '<div class="agents-empty">Todavía no hay perfiles registrados en el equipo.</div>';
     } else {
       list.innerHTML = visibleAgents.map(agent => {
         const name = String(agent.name || 'Agente');
         const safeName = escapeHTML(name);
         const initial = escapeHTML(name.trim().charAt(0).toUpperCase() || 'A');
         const isAvailable = agent.finalStatus !== 'offline';
+        const isSelfAgent = Boolean(CU && agent.uid === CU.uid);
         const statusLabel = agent.finalStatus === 'recording' ? 'Grabando contrato' : (agent.finalStatus === 'online' ? 'Disponible' : 'Desconectado');
         const dotClass = agent.finalStatus === 'recording' ? 'pulse-dot-red' : (agent.finalStatus === 'online' ? 'pulse-dot anim' : 'status-dot-offline');
-        const callLabel = isAvailable ? 'Llamar' : 'No disponible';
+        const callLabel = isSelfAgent ? 'Tu perfil' : (isAvailable ? 'Llamar' : 'No disponible');
         const uid = escapeHTML(agent.uid);
-        const callAriaLabel = isAvailable ? `Llamar a ${name}` : `${name} está desconectado`;
-        return `<div class="agent-state-card"><div class="agent-state-avatar">${initial}</div><div class="agent-state-info"><strong class="agent-state-name" title="${safeName}">${safeName}</strong><div class="agent-state-status"><span class="${dotClass}"></span><span>${statusLabel}</span></div></div><button type="button" class="agent-state-call" ${isAvailable ? '' : 'disabled'} onclick="startVoiceCall('${uid}')" title="${isAvailable ? 'Iniciar llamada interna de voz' : 'El agente está desconectado'}" aria-label="${escapeHTML(callAriaLabel)}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.56 3.57.56.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1c0 1.24.19 2.45.56 3.57a1 1 0 0 1-.25 1.02l-2.19 2.2z"/></svg><span>${callLabel}</span></button></div>`;
+        const callAriaLabel = isSelfAgent ? 'Este es tu propio perfil' : (isAvailable ? `Llamar internamente a ${name}` : `${name} está desconectado`);
+        const phone = getAgentContactPhone(agent);
+        const phoneHref = agentPhoneHref(phone);
+        const phoneMarkup = phoneHref
+          ? `<a class="agent-state-phone" href="tel:${escapeHTML(phoneHref)}" title="Llamar al ${escapeHTML(formatAgentPhone(phone))}"><span class="agent-phone-icon" aria-hidden="true">☎</span><span class="agent-phone-number">${escapeHTML(formatAgentPhone(phone))}</span></a>`
+          : '';
+        const profile = allProfilesCache[agent.uid] || agent || {};
+        const roleText = String(agent.role || agent.rol || profile.role || profile.rol || profile.tipo || '').toLowerCase();
+        const isAdminAgent = name.trim().toLowerCase() === 'admin' || roleText === 'admin' || roleText.includes('administrador');
+        return `<article class="agent-state-card${isAdminAgent ? ' is-admin' : ''}${isSelfAgent ? ' is-self' : ''}">
+          <button type="button" class="agent-profile-trigger" data-agent-uid="${uid}" aria-label="Ver perfil y avance de ${safeName}">
+            <span class="agent-state-avatar" data-agent-avatar-uid="${uid}"><span class="agent-avatar-initial">${initial}</span></span>
+            <span class="agent-state-info">
+              <span class="agent-state-name-line"><strong class="agent-state-name" title="${safeName}">${safeName}</strong>${isAdminAgent ? '<span class="agent-role-badge">ADMIN</span>' : ''}${isSelfAgent ? '<span class="agent-self-badge">TÚ</span>' : ''}</span>
+              <span class="agent-state-status"><span class="${dotClass}"></span><span>${statusLabel}</span></span>
+              <span class="agent-profile-hint">Ver perfil y avance <span aria-hidden="true">→</span></span>
+            </span>
+          </button>
+          <div class="agent-state-actions">
+            ${phoneMarkup}
+            <button type="button" class="agent-state-call" ${(isAvailable && !isSelfAgent) ? '' : 'disabled'} data-call-uid="${uid}" title="${isSelfAgent ? 'No puedes llamarte a ti mismo' : (isAvailable ? 'Iniciar llamada interna de voz' : 'El agente está desconectado')}" aria-label="${escapeHTML(callAriaLabel)}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.56 3.57.56.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1c0 1.24.19 2.45.56 3.57a1 1 0 0 1-.25 1.02l-2.19 2.2z"/></svg><span>${callLabel}</span></button>
+          </div>
+        </article>`;
       }).join('');
+
+      // Las fotos se toman de la caché de perfiles; no se hacen lecturas nuevas.
+      list.querySelectorAll('[data-agent-avatar-uid]').forEach(avatar => {
+        const profileUid = avatar.getAttribute('data-agent-avatar-uid');
+        const profile = allProfilesCache[profileUid] || visibleAgents.find(item => item.uid === profileUid) || {};
+        applyAgentDirectoryAvatar(avatar, getProfileAvatarUrl(profile));
+      });
+
+      list.querySelectorAll('.agent-profile-trigger').forEach(button => {
+        button.addEventListener('click', () => {
+          const agent = visibleAgents.find(item => item.uid === button.dataset.agentUid);
+          if (agent) openUserProfile(agent.uid, agent.name || 'Agente');
+        });
+      });
+      list.querySelectorAll('.agent-state-call[data-call-uid]').forEach(button => {
+        button.addEventListener('click', () => {
+          if (!button.disabled) startVoiceCall(button.dataset.callUid);
+        });
+      });
     }
   }
 
-  // El aviso de presencia del administrador deja de ser necesario al retirar el dashboard social.
   const alertBanner = document.getElementById('admin-alert-banner');
   if (alertBanner) alertBanner.style.display = 'none';
+}
+
+function applyAgentDirectoryAvatar(element, url) {
+  if (!element) return;
+  const safeUrl = safeHttpsUrl(url);
+  const fallback = element.querySelector('.agent-avatar-initial');
+  setAvatarBackground(element, safeUrl);
+  element.classList.toggle('has-photo', Boolean(safeUrl));
+  if (fallback) fallback.style.display = safeUrl ? 'none' : 'flex';
 }
 
 function normalizeAgente(name) {
@@ -6135,6 +7362,9 @@ async function resolveProfileAvatar(uid, profile, forceStorage = false) {
         myProfile.avatarUrl = url;
         applyProfileToDOM();
       }
+      document.querySelectorAll('[data-agent-avatar-uid]').forEach(element => {
+        if (element.getAttribute('data-agent-avatar-uid') === uid) applyAgentDirectoryAvatar(element, url);
+      });
       if (modalTargetUser && modalTargetUser.uid === uid) {
         modalTargetUser.avatarUrl = url;
         const modalAvatar = document.getElementById('upm-av');
@@ -7716,7 +8946,9 @@ function initAppVisibilitySync() {
       renderChatMessages();
     } else if (activeView.id === 'v-feed' && lastFeedSnapshot) {
       renderFeedSnapshot(lastFeedSnapshot);
-    } else if (activeView.id === 'v-dashboard') {
+    } else if (activeView.id === 'v-agents') {
+      renderDashboardCharts();
+      renderPresenceUI();
     } else if (activeView.id === 'v-history') {
       filterHist();
     }
