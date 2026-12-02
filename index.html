@@ -2634,9 +2634,165 @@ body, #app, .main, .content, .view { background-color:var(--bg); color:var(--tex
   .nav-item.active { background:#f3eaf8 !important; border-top-color:#f4772d !important; }
 }
 
+
+/* =====================================================
+   MODO NAVIDAD · ÁRBOL GRANDE INTEGRADO (SIN FIREBASE NI LAG)
+   ===================================================== */
+.xmas-garland {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 18px;
+  pointer-events: none;
+  z-index: 9999;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  overflow: hidden;
+  padding: 0 12px;
+}
+.xmas-bulb {
+  width: 7px;
+  height: 10px;
+  border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%;
+  margin-top: 2px;
+  position: relative;
+  opacity: 0.85;
+  will-change: opacity;
+  animation: xmasTwinkle 2.8s ease-in-out infinite alternate;
+}
+.xmas-bulb::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 2px;
+  width: 3px;
+  height: 3px;
+  background: #3d3544;
+  border-radius: 1px;
+}
+.xmas-bulb:nth-child(4n+1) { background: #ff595e; box-shadow: 0 2px 6px rgba(255,89,94,.45); animation-delay: 0s; }
+.xmas-bulb:nth-child(4n+2) { background: #ffca3a; box-shadow: 0 2px 6px rgba(255,202,58,.45); animation-delay: .7s; }
+.xmas-bulb:nth-child(4n+3) { background: #2ec4b6; box-shadow: 0 2px 6px rgba(46,196,182,.45); animation-delay: 1.4s; }
+.xmas-bulb:nth-child(4n+4) { background: #c77dff; box-shadow: 0 2px 6px rgba(199,125,255,.45); animation-delay: 2.1s; }
+
+@keyframes xmasTwinkle {
+  0% { opacity: 0.42; }
+  100% { opacity: 0.95; }
+}
+
+@keyframes xmasStarGlow {
+  0% { opacity: 0.78; transform: scale(0.96); }
+  100% { opacity: 1; transform: scale(1.05); }
+}
+
+.xmas-hero-tree-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 18px 10px 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #ffffff 0%, #f6effb 60%, #fff8ee 100%);
+  border: 1px solid #e2d2ee;
+  box-shadow: 0 6px 18px rgba(74, 34, 96, .08);
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.xmas-big-tree-svg {
+  width: 112px;
+  height: 138px;
+  display: block;
+  flex-shrink: 0;
+  filter: drop-shadow(0 6px 10px rgba(20, 65, 42, 0.16));
+}
+.xmas-star {
+  transform-origin: 80px 16px;
+  animation: xmasStarGlow 2s ease-in-out infinite alternate;
+}
+.xmas-tree-orn {
+  will-change: opacity;
+  animation: xmasTwinkle 2.2s ease-in-out infinite alternate;
+}
+.xmas-tree-orn.o2 { animation-delay: .6s; }
+.xmas-tree-orn.o3 { animation-delay: 1.2s; }
+.xmas-tree-orn.o4 { animation-delay: 1.8s; }
+
+.xmas-hero-tree-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.xmas-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f2e6fa;
+  border: 1px solid #dfc5f2;
+  color: #6b2691;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.xmas-hero-tree-info strong {
+  font-size: 15px;
+  font-weight: 900;
+  color: #2f1d3d;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.xmas-hero-tree-info span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b5e75;
+  line-height: 1.35;
+}
+.xmas-hero-tree-info .dash-period-pill {
+  margin-top: 4px;
+  align-self: flex-start;
+}
+
+@media (max-width: 900px) {
+  .xmas-hero-tree-card {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 767px) {
+  .xmas-garland { height: 14px; }
+  .xmas-bulb:nth-child(even) { display: none; }
+  .xmas-hero-tree-card {
+    padding: 10px 14px;
+    gap: 12px;
+  }
+  .xmas-big-tree-svg {
+    width: 86px;
+    height: 106px;
+  }
+  .xmas-hero-tree-info strong {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xmas-bulb, .xmas-tree-orn, .xmas-star { animation: none !important; opacity: 0.9; }
+}
+
 </style>
 </head>
 <body>
+<!-- GUIRNALDA NAVIDEÑA LIGERA (SOLO UI, SIN CONSUMO DE FIREBASE) -->
+<div class="xmas-garland" aria-hidden="true">
+  <span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span>
+  <span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span>
+  <span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span>
+  <span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span><span class="xmas-bulb"></span>
+</div>
 
 <!-- PANTALLA DE CARGA INICIAL -->
 <div id="global-loader">
@@ -2748,12 +2904,69 @@ body, #app, .main, .content, .view { background-color:var(--bg); color:var(--tex
       <div class="view active" id="v-agents">
         <section class="dash-overview">
           <div class="dash-overview-head">
-            <div>
+            <div style="flex:1;min-width:260px;">
               <div class="dash-overview-kicker">INTERCONEXIONES 360 · OPERACIÓN · 🎄 EDICIÓN NAVIDEÑA</div>
               <h2 class="dash-overview-title">Resumen de equipo y llamadas</h2>
               <p class="dash-overview-sub">Producción del día, metas mensuales y disponibilidad del equipo en una sola vista.</p>
             </div>
-            <div class="dash-period-pill"><span class="pulse-dot"></span><span id="dash-month-label">Mes actual</span></div>
+            <div class="xmas-hero-tree-card" title="Felices Fiestas · Interconexiones 360">
+              <svg class="xmas-big-tree-svg" viewBox="0 0 160 196" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                  <linearGradient id="treeTop" x1="80" y1="26" x2="80" y2="74" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#2ea36b"/>
+                    <stop offset="100%" stop-color="#196b44"/>
+                  </linearGradient>
+                  <linearGradient id="treeMid" x1="80" y1="54" x2="80" y2="114" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#258f5c"/>
+                    <stop offset="100%" stop-color="#135737"/>
+                  </linearGradient>
+                  <linearGradient id="treeBot" x1="80" y1="88" x2="80" y2="156" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#1e7a4e"/>
+                    <stop offset="100%" stop-color="#0e452b"/>
+                  </linearGradient>
+                  <linearGradient id="goldStar" x1="80" y1="4" x2="80" y2="30" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#ffe680"/>
+                    <stop offset="100%" stop-color="#f39c12"/>
+                  </linearGradient>
+                </defs>
+                <circle cx="80" cy="16" r="15" fill="#ffca3a" fill-opacity="0.22"/>
+                <polygon class="xmas-star" points="80,4 83.8,12.2 92.8,13.2 86.1,19.3 87.9,28.1 80,23.6 72.1,28.1 73.9,19.3 67.2,13.2 76.2,12.2" fill="url(#goldStar)"/>
+                <rect x="69" y="152" width="22" height="24" rx="4" fill="#6e4226"/>
+                <rect x="73" y="152" width="6" height="24" fill="#855231" fill-opacity="0.5"/>
+                <ellipse cx="80" cy="180" rx="58" ry="7" fill="#3a234a" fill-opacity="0.12"/>
+                <path d="M80 86 L20 154 Q80 163 140 154 Z" fill="url(#treeBot)"/>
+                <path d="M80 52 L32 114 Q80 122 128 114 Z" fill="url(#treeMid)"/>
+                <path d="M80 25 L46 74 Q80 80 114 74 Z" fill="url(#treeTop)"/>
+                <path d="M56 64 Q80 73 104 64" stroke="#ffca3a" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="1 4"/>
+                <path d="M43 99 Q80 112 117 99" stroke="#ffca3a" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="1 4.5"/>
+                <path d="M31 137 Q80 152 129 137" stroke="#ffca3a" stroke-width="2.8" stroke-linecap="round" stroke-dasharray="1 5"/>
+                <circle class="xmas-tree-orn" cx="71" cy="54" r="4.2" fill="#ff595e"/>
+                <circle class="xmas-tree-orn o2" cx="91" cy="59" r="3.8" fill="#ffca3a"/>
+                <circle class="xmas-tree-orn o3" cx="62" cy="84" r="4.5" fill="#2ec4b6"/>
+                <circle class="xmas-tree-orn o4" cx="81" cy="88" r="4.4" fill="#c77dff"/>
+                <circle class="xmas-tree-orn" cx="101" cy="85" r="4.2" fill="#ff595e"/>
+                <circle class="xmas-tree-orn o2" cx="50" cy="122" r="4.8" fill="#ffca3a"/>
+                <circle class="xmas-tree-orn o3" cx="72" cy="127" r="4.6" fill="#ff595e"/>
+                <circle class="xmas-tree-orn o4" cx="93" cy="124" r="4.8" fill="#2ec4b6"/>
+                <circle class="xmas-tree-orn" cx="113" cy="128" r="4.4" fill="#c77dff"/>
+                <circle class="xmas-tree-orn o2" cx="40" cy="146" r="4.6" fill="#ff595e"/>
+                <circle class="xmas-tree-orn o3" cx="65" cy="149" r="4.5" fill="#ffca3a"/>
+                <circle class="xmas-tree-orn o4" cx="97" cy="148" r="4.6" fill="#ff595e"/>
+                <circle class="xmas-tree-orn" cx="121" cy="146" r="4.4" fill="#ffca3a"/>
+                <rect x="36" y="162" width="22" height="16" rx="3" fill="#742fa0"/>
+                <rect x="45" y="162" width="4" height="16" fill="#ffca3a"/>
+                <rect x="36" y="168" width="22" height="3.5" fill="#ffca3a"/>
+                <rect x="102" y="160" width="24" height="18" rx="3" fill="#f36a21"/>
+                <rect x="112" y="160" width="4" height="18" fill="#ffffff"/>
+                <rect x="102" y="167" width="24" height="3.5" fill="#ffffff"/>
+              </svg>
+              <div class="xmas-hero-tree-info">
+                <span class="xmas-hero-badge">🎄 NAVIDAD 360</span>
+                <strong>Felices Fiestas, Equipo</strong>
+                <span>Que este cierre de año venga lleno de metas cumplidas.</span>
+                <div class="dash-period-pill"><span class="pulse-dot"></span><span id="dash-month-label">Mes actual</span></div>
+              </div>
+            </div>
           </div>
           <div class="panel-section-caption">
             <span class="panel-section-index">01</span>
@@ -6564,8 +6777,13 @@ function renderPresenceUI() {
     return { ...agent, lastSeen, finalStatus: status, isOnline: status !== 'offline' };
   });
 
-  // Incluye todos los perfiles registrados, también al usuario actual.
-  const visibleAgents = processed.filter(agent => Boolean(agent.uid));
+  // Incluye los perfiles registrados excepto los excluidos del directorio visual.
+  const EXCLUDED_DIRECTORY_NAMES = new Set(['alejandro', 'daniela']);
+  const visibleAgents = processed.filter(agent => {
+    if (!agent.uid) return false;
+    const cleanName = String(agent.name || '').trim().toLowerCase();
+    return !EXCLUDED_DIRECTORY_NAMES.has(cleanName);
+  });
   const onlineCount = visibleAgents.filter(agent => agent.finalStatus === 'online').length;
   const recordingCount = visibleAgents.filter(agent => agent.finalStatus === 'recording').length;
   const offlineCount = visibleAgents.length - onlineCount - recordingCount;
