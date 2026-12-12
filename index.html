@@ -3103,7 +3103,7 @@ body, #app, .main, .content, .view { background-color:var(--bg); color:var(--tex
                 <div class="wv"></div><div class="wv"></div><div class="wv"></div><div class="wv"></div>
               </div>
               <!-- El aviso de supervisión se muestra una sola vez, de forma discreta, en la esquina superior. -->
-              <div style="font-size:10px;color:var(--muted2);text-align:center;max-width:440px;line-height:1.5;">La supervisión en vivo transmite únicamente el micrófono que utiliza esta grabadora. No captura el audio interno de la llamada del celular.</div>
+              <div style="font-size:10px;color:var(--muted2);text-align:center;max-width:440px;line-height:1.5;">La supervisión en vivo transmite únicamente el micrófono que utiliza esta grabadora. No captura el audio interno de la llamada del celular. Puedes descartar una toma si el cliente no acepta; no se subirá a Firebase.</div>
             </div>
             <div class="rec-controls" style="margin-top:24px">
               <button class="ctrl-btn rec-btn" id="btn-rec-start" onclick="startRec()" title="Grabar">
@@ -3150,7 +3150,10 @@ body, #app, .main, .content, .view { background-color:var(--bg); color:var(--tex
                   <input type="text" id="rec-doc-number" class="inp" placeholder="Número DNI / CE / RUC" maxlength="20" autocomplete="off" spellcheck="false">
                 </div>
               </div>
-              <button class="btn" id="btn-rec-save" onclick="saveRec()" disabled>Guardar audio</button>
+              <div id="rec-action-row" style="display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;">
+                <button class="btn" id="btn-rec-save" onclick="saveRec()" disabled style="flex:1;min-width:180px;max-width:none;margin:2px 0 0;">Guardar audio</button>
+                <button class="btn danger sm" id="btn-rec-cancel" type="button" onclick="discardRec()" disabled style="min-width:150px;">🗑 Descartar</button>
+              </div>
             </div>
           </div>
         </div>
@@ -5944,6 +5947,8 @@ let recElapsedMs = 0;
 let recSegmentStartedAt = 0;
 let recSessionId = 0;
 let recFinalizedSessionId = 0;
+let recDiscardSessionId = 0;
+let recSaving = false;
 
 // Mantiene un único temporizador y calcula el tiempo real transcurrido.
 // Así no se acumulan intervalos duplicados al pausar/reanudar rápidamente.
@@ -6013,9 +6018,11 @@ function completeRecSession(sessionId, recorder, chunks) {
     changeMyStatus('online');
   }
 
+  const discardThisRecording = recDiscardSessionId === sessionId;
   const mimeType = recorder.mimeType || (chunks.find(chunk => chunk && chunk.type)?.type) || 'audio/webm';
   const completedBlob = new Blob(chunks, { type: mimeType });
-  recBlob = completedBlob.size > 0 ? completedBlob : null;
+  // Si el asesor canceló, nunca dejamos el audio disponible para guardarlo.
+  recBlob = !discardThisRecording && completedBlob.size > 0 ? completedBlob : null;
 
   recIsOn = false;
   recPaused = false;
@@ -6025,13 +6032,25 @@ function completeRecSession(sessionId, recorder, chunks) {
   recMR = null;
   recChunks = [];
   recStream = null;
+  if (discardThisRecording) recDiscardSessionId = 0;
 
   const saveButton = document.getElementById('btn-rec-save');
   if (saveButton) saveButton.disabled = !recBlob;
 
-  if (recBlob) {
+  if (discardThisRecording) {
+    resetRecDraftFields();
+    recSec = 0;
+    recElapsedMs = 0;
+    recSegmentStartedAt = 0;
+    recDur = '';
+    const timerEl = document.getElementById('rec-time');
+    if (timerEl) timerEl.textContent = '00:00';
+    if (saveButton) saveButton.textContent = 'Guardar audio';
+    setRecUI('idle');
+    showToast('Grabación descartada. Ya puedes iniciar una nueva.', '🗑️');
+  } else if (recBlob) {
     setRecUI('ready');
-    showToast('Grabación detenida. El audio está listo para guardar.', '✅');
+    showToast('Grabación detenida. El audio está listo para guardar o descartar.', '✅');
   } else {
     recSec = 0;
     recElapsedMs = 0;
@@ -6041,6 +6060,64 @@ function completeRecSession(sessionId, recorder, chunks) {
     setRecUI('idle');
     showToast('No se generó audio. Comprueba el micrófono e inténtalo de nuevo.', '⚠️');
   }
+}
+
+
+function resetRecDraftFields() {
+  const ids = ['rec-title', 'rec-phone', 'rec-call-type', 'rec-doc-type', 'rec-doc-number'];
+  ids.forEach(id => {
+    const input = document.getElementById(id);
+    if (input) input.value = '';
+  });
+}
+
+// Descarta la toma actual sin subirla a Firebase ni dejarla disponible para guardar.
+function discardRec() {
+  if (recSaving) {
+    return showToast('El audio ya se está guardando. Espera a que termine el proceso.', '⚠️');
+  }
+  if (recStarting) {
+    return showToast('Espera a que el navegador termine de solicitar el micrófono.', '⚠️');
+  }
+  if (recFinalizing) {
+    recDiscardSessionId = recSessionId;
+    return showToast('Descartando la grabación…', '🗑️');
+  }
+  if (!recIsOn && !recBlob) {
+    return showToast('No hay ninguna grabación pendiente para descartar.', 'ℹ️');
+  }
+
+  const confirmed = window.confirm('¿Descartar esta grabación? El audio y los datos de este cliente se eliminarán de esta pantalla y podrás iniciar una nueva. No se guardará en Firebase.');
+  if (!confirmed) return;
+
+  if (recIsOn && recMR) {
+    // Se marca la sesión antes de detenerla: el evento onstop sabrá que debe
+    // desechar los últimos bloques y no habilitar el botón Guardar.
+    recDiscardSessionId = recSessionId;
+    stopRec('discard', recMR);
+    return;
+  }
+
+  // Caso en el que la grabación ya se detuvo y solo quedaba pendiente de guardar.
+  recSessionId++;
+  clearRecTimer();
+  recBlob = null;
+  recChunks = [];
+  recDur = '';
+  recSec = 0;
+  recElapsedMs = 0;
+  recSegmentStartedAt = 0;
+  recDiscardSessionId = 0;
+  const timerEl = document.getElementById('rec-time');
+  const saveButton = document.getElementById('btn-rec-save');
+  if (timerEl) timerEl.textContent = '00:00';
+  if (saveButton) {
+    saveButton.disabled = true;
+    saveButton.textContent = 'Guardar audio';
+  }
+  resetRecDraftFields();
+  setRecUI('idle');
+  showToast('Audio descartado. Ya puedes iniciar una nueva grabación.', '🗑️');
 }
 
 async function startRec() {
@@ -6212,8 +6289,10 @@ function setRecUI(state) {
   const start = document.getElementById('btn-rec-start');
   const pause = document.getElementById('btn-rec-pause');
   const stop = document.getElementById('btn-rec-stop');
+  const cancel = document.getElementById('btn-rec-cancel');
   if (!status || !wave || !start || !pause || !stop) return;
 
+  if (cancel) cancel.disabled = recSaving || !['recording', 'paused', 'ready'].includes(state);
   wave.classList.toggle('active', state === 'recording');
   if (state === 'recording') {
     status.textContent = 'GRABANDO';
@@ -6273,7 +6352,11 @@ async function saveRec() {
 
   const fname = `${title}.webm`;
   const saveButton = document.getElementById('btn-rec-save');
+  if (recSaving) return;
+  recSaving = true;
   saveButton.disabled = true;
+  const cancelButton = document.getElementById('btn-rec-cancel');
+  if (cancelButton) cancelButton.disabled = true;
   saveButton.textContent = 'Guardando y subiendo…';
   try {
     // Conserva la copia local y registra también el audio y sus metadatos en Firebase.
@@ -6331,8 +6414,10 @@ async function saveRec() {
     console.error('Error guardando grabación:', e);
     showToast(e && e.name === 'AbortError' ? 'Guardado cancelado.' : 'Error al guardar el audio en Firebase.', '❌');
   } finally {
+    recSaving = false;
     saveButton.disabled = !recBlob;
     if (recBlob) saveButton.textContent = 'Reintentar guardado';
+    if (cancelButton) cancelButton.disabled = !recBlob;
   }
 }
 
