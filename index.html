@@ -5041,6 +5041,7 @@ const MIC_MONITOR_RTC_CONFIG = {
 let recStream = null;
 let micAgentRequestsUnsub = null;
 let micAgentHeartbeatTimer = null;
+let micAgentMonitorStartToken = 0;
 let micAgentSessions = new Map();
 let micAdminAgentsUnsub = null;
 let micAdminRefreshTimer = null;
@@ -5208,9 +5209,25 @@ async function acceptAgentMicMonitorRequest(requestDoc) {
 }
 
 async function startAgentMicMonitoring() {
-  if (!CU || !db || !recStream) return;
+  if (!CU || !db || !recStream || !recIsOn) return;
+  const startToken = ++micAgentMonitorStartToken;
+  const streamAtStart = recStream;
   try {
     await updateAgentMicMonitorState('recording');
+
+    // Si el agente detuvo la grabación mientras Firebase respondía, no se
+    // instala un listener tardío ni se deja publicado un estado de grabación.
+    if (startToken !== micAgentMonitorStartToken || !recIsOn || recStream !== streamAtStart) {
+      if (CU && db) await updateAgentMicMonitorState('ended').catch(() => {});
+      return;
+    }
+
+    if (recPaused) await updateAgentMicMonitorState('paused');
+    if (startToken !== micAgentMonitorStartToken || !recIsOn || recStream !== streamAtStart) {
+      if (CU && db) await updateAgentMicMonitorState('ended').catch(() => {});
+      return;
+    }
+
     if (micAgentRequestsUnsub) micAgentRequestsUnsub();
     micAgentRequestsUnsub = micMonitorParentRef(CU.uid).collection('solicitudes')
       .where('status', '==', 'requested')
@@ -5241,6 +5258,7 @@ async function pauseAgentMicMonitoring(paused) {
 }
 
 async function stopAgentMicMonitoring() {
+  micAgentMonitorStartToken++;
   if (micAgentHeartbeatTimer) { clearInterval(micAgentHeartbeatTimer); micAgentHeartbeatTimer = null; }
   if (micAgentRequestsUnsub) { micAgentRequestsUnsub(); micAgentRequestsUnsub = null; }
   const sessions = Array.from(micAgentSessions.entries());
@@ -5886,9 +5904,19 @@ function toggleVoiceCallMute() {
 // Cerrar la escucha local si el administrador cierra sesión o la pestaña.
 window.addEventListener('beforeunload', () => {
   stopMainListeners();
+  try { if (recTimer !== null) clearInterval(recTimer); } catch (_) {}
+  recTimer = null;
+  try { if (recMR && recMR.state !== 'inactive') recMR.stop(); } catch (_) {}
+  try { if (recStream) recStream.getTracks().forEach(track => track.stop()); } catch (_) {}
+  recIsOn = false;
+  recPaused = false;
+  recStarting = false;
+  recFinalizing = true;
+  recStream = null;
   if (persistentChatListenerUnsub) { try { persistentChatListenerUnsub(); } catch (_) {} persistentChatListenerUnsub = null; }
   if (heartbeatTimer) clearInterval(heartbeatTimer);
   if (micAgentHeartbeatTimer) clearInterval(micAgentHeartbeatTimer);
+  micAgentMonitorStartToken++;
   if (micAdminSession && micAdminSession.pc) {
     try { micAdminSession.pc.close(); } catch (_) {}
   }
@@ -5901,70 +5929,336 @@ window.addEventListener('beforeunload', () => {
 // ==========================================
 // E. GRABADORA DE AUDIO (CONTRATOS)
 // ==========================================
-let recMR=null, recChunks=[], recIsOn=false, recPaused=false, recSec=0, recTimer=null, recBlob=null, recDur='';
+let recMR = null;
+let recChunks = [];
+let recIsOn = false;
+let recPaused = false;
+let recSec = 0;
+let recTimer = null;
+let recBlob = null;
+let recDur = '';
+let recStarting = false;
+let recFinalizing = false;
+let recStopRequested = false;
+let recElapsedMs = 0;
+let recSegmentStartedAt = 0;
+let recSessionId = 0;
+let recFinalizedSessionId = 0;
+
+// Mantiene un único temporizador y calcula el tiempo real transcurrido.
+// Así no se acumulan intervalos duplicados al pausar/reanudar rápidamente.
+function clearRecTimer() {
+  if (recTimer !== null) {
+    clearInterval(recTimer);
+    recTimer = null;
+  }
+}
+
+function getRecElapsedMs() {
+  const activeSegment = recSegmentStartedAt
+    ? Math.max(0, Date.now() - recSegmentStartedAt)
+    : 0;
+  return recElapsedMs + activeSegment;
+}
+
+function refreshRecTimer() {
+  if (!recIsOn || recPaused || !recMR || recMR.state !== 'recording') return;
+  recSec = Math.floor(getRecElapsedMs() / 1000);
+  const timerEl = document.getElementById('rec-time');
+  if (timerEl) timerEl.textContent = fmtTime(recSec);
+}
+
+function startRecTimerSegment() {
+  clearRecTimer();
+  recSegmentStartedAt = Date.now();
+  refreshRecTimer();
+  recTimer = setInterval(refreshRecTimer, 250);
+}
+
+function pauseRecTimerSegment() {
+  recElapsedMs = getRecElapsedMs();
+  recSegmentStartedAt = 0;
+  clearRecTimer();
+  recSec = Math.floor(recElapsedMs / 1000);
+  const timerEl = document.getElementById('rec-time');
+  if (timerEl) timerEl.textContent = fmtTime(recSec);
+}
+
+function finishRecTimer() {
+  recElapsedMs = getRecElapsedMs();
+  recSegmentStartedAt = 0;
+  clearRecTimer();
+  recSec = Math.floor(recElapsedMs / 1000);
+  recDur = fmtTime(recSec);
+  const timerEl = document.getElementById('rec-time');
+  if (timerEl) timerEl.textContent = recDur;
+}
+
+function completeRecSession(sessionId, recorder, chunks) {
+  if (sessionId !== recSessionId || recFinalizedSessionId === sessionId) return;
+  const stoppedUnexpectedly = recIsOn && !recStopRequested;
+  recFinalizedSessionId = sessionId;
+  finishRecTimer();
+
+  // Respaldo para navegadores/dispositivos que finalicen MediaRecorder sin
+  // pasar por el botón Detener ni emitir antes el evento de pista desconectada.
+  if (stoppedUnexpectedly) {
+    recIsOn = false;
+    recPaused = false;
+    stopAgentMicMonitoring().catch(error => console.warn('No se pudo cerrar el monitoreo:', error));
+    const endedStream = recStream;
+    if (endedStream) endedStream.getTracks().forEach(track => {
+      try { if (track.readyState === 'live') track.stop(); } catch (_) {}
+    });
+    changeMyStatus('online');
+  }
+
+  const mimeType = recorder.mimeType || (chunks.find(chunk => chunk && chunk.type)?.type) || 'audio/webm';
+  const completedBlob = new Blob(chunks, { type: mimeType });
+  recBlob = completedBlob.size > 0 ? completedBlob : null;
+
+  recIsOn = false;
+  recPaused = false;
+  recStarting = false;
+  recFinalizing = false;
+  recStopRequested = false;
+  recMR = null;
+  recChunks = [];
+  recStream = null;
+
+  const saveButton = document.getElementById('btn-rec-save');
+  if (saveButton) saveButton.disabled = !recBlob;
+
+  if (recBlob) {
+    setRecUI('ready');
+    showToast('Grabación detenida. El audio está listo para guardar.', '✅');
+  } else {
+    recSec = 0;
+    recElapsedMs = 0;
+    recDur = '';
+    const timerEl = document.getElementById('rec-time');
+    if (timerEl) timerEl.textContent = '00:00';
+    setRecUI('idle');
+    showToast('No se generó audio. Comprueba el micrófono e inténtalo de nuevo.', '⚠️');
+  }
+}
 
 async function startRec() {
+  // Evita solicitudes simultáneas de micrófono y grabaciones superpuestas.
+  if (recStarting || recIsOn || recFinalizing) return;
+  if (recBlob) return showToast('Primero guarda el audio anterior antes de iniciar otra grabación.', '⚠️');
+
+  recStarting = true;
+  setRecUI('starting');
+  const saveButton = document.getElementById('btn-rec-save');
+  if (saveButton) saveButton.disabled = true;
+
+  let stream = null;
+  let recorder = null;
+  const sessionId = ++recSessionId;
+  const chunks = [];
+
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       throw new Error('El navegador no permite acceder al micrófono. Abre el CRM mediante HTTPS.');
     }
-    const stream = await navigator.mediaDevices.getUserMedia({
+    if (typeof MediaRecorder === 'undefined') {
+      throw new Error('Este navegador no es compatible con la grabación de audio.');
+    }
+
+    stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     });
+
+    const audioTracks = stream.getAudioTracks();
+    if (!audioTracks.length || audioTracks.every(track => track.readyState !== 'live')) {
+      throw new Error('No se detectó un micrófono activo. Comprueba el dispositivo de entrada.');
+    }
+
+    recorder = new MediaRecorder(stream);
+    recMR = recorder;
+    recChunks = chunks;
     recStream = stream;
-    recMR = new MediaRecorder(stream); recChunks = [];
-    recMR.ondataavailable = e => recChunks.push(e.data);
-    recMR.onstop = () => { recBlob = new Blob(recChunks,{type:recMR.mimeType || 'audio/webm'}); document.getElementById('btn-rec-save').disabled = false; };
-    recMR.start(); recIsOn=true; recPaused=false; recSec=0;
-    recTimer = setInterval(()=>{ recSec++; document.getElementById('rec-time').textContent=fmtTime(recSec); },1000);
+    recBlob = null;
+    recDur = '';
+    recSec = 0;
+    recElapsedMs = 0;
+    recSegmentStartedAt = 0;
+    recPaused = false;
+    recStopRequested = false;
+    recFinalizedSessionId = 0;
+
+    recorder.ondataavailable = event => {
+      if (sessionId !== recSessionId || recorder !== recMR) return;
+      if (event.data && event.data.size > 0) chunks.push(event.data);
+    };
+
+    recorder.onstop = () => {
+      completeRecSession(sessionId, recorder, chunks);
+    };
+
+    recorder.onerror = event => {
+      console.error('Error de MediaRecorder:', event && event.error ? event.error : event);
+      if (sessionId === recSessionId && recorder === recMR && recIsOn) {
+        showToast('La grabación tuvo un error. Se intentará conservar el audio capturado.', '⚠️');
+        stopRec('error', recorder);
+      }
+    };
+
+    // Si el micrófono se desconecta o el sistema lo desactiva, no dejamos
+    // corriendo el contador ni el estado de monitoreo.
+    audioTracks.forEach(track => {
+      track.addEventListener('ended', () => {
+        if (sessionId !== recSessionId || recorder !== recMR || !recIsOn || recStopRequested) return;
+        showToast('El micrófono se desconectó. La grabación se detuvo.', '⚠️');
+        stopRec('track-ended', recorder);
+      }, { once: true });
+    });
+
+    // Un timeslice permite recibir bloques periódicos sin crear lecturas/escrituras Firebase.
+    recorder.start(1000);
+    recIsOn = true;
+    recPaused = false;
+    recStarting = false;
+    startRecTimerSegment();
     setRecUI('recording');
     changeMyStatus('recording');
-    // La grabación local continúa aunque Firestore/WebRTC no esté disponible.
-    startAgentMicMonitoring();
-  } catch(e) {
-    console.error('Error iniciando micrófono:', e);
-    showToast(e && e.message ? e.message : 'No se pudo acceder al micrófono','❌');
+
+    // La grabación local no depende de que el monitoreo/Firebase esté disponible.
+    startAgentMicMonitoring().catch(error => {
+      console.warn('No se pudo iniciar el monitoreo del micrófono:', error);
+    });
+  } catch (error) {
+    console.error('Error iniciando micrófono:', error);
+    clearRecTimer();
+    recIsOn = false;
+    recPaused = false;
+    recStarting = false;
+    recFinalizing = false;
+    recStopRequested = false;
+    recMR = null;
+    recChunks = [];
+    recStream = null;
+    if (stream) stream.getTracks().forEach(track => {
+      try { track.stop(); } catch (_) {}
+    });
+    setRecUI('idle');
+    if (saveButton) saveButton.disabled = true;
+    showToast(error && error.message ? error.message : 'No se pudo acceder al micrófono.', '❌');
   }
 }
 
 function pauseRec() {
-  if(!recIsOn) return;
-  if(recPaused) {
-    recMR.resume(); recPaused=false;
-    pauseAgentMicMonitoring(false);
-    recTimer=setInterval(()=>{recSec++;document.getElementById('rec-time').textContent=fmtTime(recSec);},1000);
-    setRecUI('recording');
-  } else {
-    recMR.pause(); recPaused=true;
-    pauseAgentMicMonitoring(true);
-    clearInterval(recTimer); setRecUI('paused');
+  if (!recIsOn || !recMR || recFinalizing) return;
+
+  try {
+    if (recMR.state === 'recording' && !recPaused) {
+      recMR.pause();
+      recPaused = true;
+      pauseRecTimerSegment();
+      pauseAgentMicMonitoring(true);
+      setRecUI('paused');
+      return;
+    }
+
+    if (recMR.state === 'paused' && recPaused) {
+      recMR.resume();
+      recPaused = false;
+      startRecTimerSegment();
+      pauseAgentMicMonitoring(false);
+      setRecUI('recording');
+    }
+  } catch (error) {
+    console.error('No se pudo cambiar el estado de la grabación:', error);
+    showToast('No se pudo pausar o reanudar. Detén la grabación y vuelve a intentarlo.', '⚠️');
   }
 }
 
-function stopRec() {
-  if(!recIsOn) return;
-  recMR.stop();
-  stopAgentMicMonitoring();
-  if(recMR.stream) {
-    recMR.stream.getTracks().forEach(t => t.stop());
-  }
+function stopRec(reason = 'manual', expectedRecorder = null) {
+  const recorder = recMR;
+  if (!recorder || !recIsOn || recFinalizing) return;
+  if (expectedRecorder && expectedRecorder !== recorder) return;
+
+  recFinalizing = true;
+  recStopRequested = true;
+  finishRecTimer();
+  recIsOn = false;
+  recPaused = false;
+  setRecUI('processing');
+
+  // Cierra la supervisión activa y libera el micrófono al detener.
+  stopAgentMicMonitoring().catch(error => {
+    console.warn('No se pudo cerrar el monitoreo del micrófono:', error);
+  });
+  const stream = recStream;
   recStream = null;
-  clearInterval(recTimer); recDur=document.getElementById('rec-time').textContent;
-  recIsOn=false; recPaused=false; setRecUI('ready');
+  if (stream) stream.getTracks().forEach(track => {
+    try { if (track.readyState === 'live') track.stop(); } catch (_) {}
+  });
   changeMyStatus('online');
+
+  try {
+    if (recorder.state !== 'inactive') recorder.stop();
+    else completeRecSession(recSessionId, recorder, recChunks);
+  } catch (error) {
+    console.error('No se pudo detener MediaRecorder:', error);
+    completeRecSession(recSessionId, recorder, recChunks);
+  }
 }
 
-function setRecUI(st) {
-  const s=document.getElementById('rec-status'), w=document.getElementById('rec-wave');
-  const r=document.getElementById('btn-rec-start'), p=document.getElementById('btn-rec-pause'), stop=document.getElementById('btn-rec-stop');
-  if(st==='recording'){s.textContent='GRABANDO';s.className='rec-status recording';w.classList.add('active');r.disabled=true;p.disabled=false;stop.disabled=false;}
-  else if(st==='paused'){s.textContent='PAUSADO';s.className='rec-status paused';w.classList.remove('active');}
-  else if(st==='ready'){s.textContent='LISTO';s.className='rec-status';w.classList.remove('active');r.disabled=false;p.disabled=true;stop.disabled=true;}
-  else{s.textContent='ESPERANDO';s.className='rec-status';w.classList.remove('active');r.disabled=false;p.disabled=true;stop.disabled=true;}
+function setRecUI(state) {
+  const status = document.getElementById('rec-status');
+  const wave = document.getElementById('rec-wave');
+  const start = document.getElementById('btn-rec-start');
+  const pause = document.getElementById('btn-rec-pause');
+  const stop = document.getElementById('btn-rec-stop');
+  if (!status || !wave || !start || !pause || !stop) return;
+
+  wave.classList.toggle('active', state === 'recording');
+  if (state === 'recording') {
+    status.textContent = 'GRABANDO';
+    status.className = 'rec-status recording';
+    start.disabled = true;
+    pause.disabled = false;
+    stop.disabled = false;
+  } else if (state === 'paused') {
+    status.textContent = 'PAUSADO';
+    status.className = 'rec-status paused';
+    start.disabled = true;
+    pause.disabled = false;
+    stop.disabled = false;
+  } else if (state === 'starting') {
+    status.textContent = 'SOLICITANDO MICRÓFONO';
+    status.className = 'rec-status';
+    start.disabled = true;
+    pause.disabled = true;
+    stop.disabled = true;
+  } else if (state === 'processing') {
+    status.textContent = 'FINALIZANDO AUDIO';
+    status.className = 'rec-status';
+    start.disabled = true;
+    pause.disabled = true;
+    stop.disabled = true;
+  } else if (state === 'ready') {
+    status.textContent = 'AUDIO LISTO PARA GUARDAR';
+    status.className = 'rec-status';
+    start.disabled = Boolean(recBlob);
+    pause.disabled = true;
+    stop.disabled = true;
+  } else {
+    status.textContent = 'ESPERANDO';
+    status.className = 'rec-status';
+    start.disabled = false;
+    pause.disabled = true;
+    stop.disabled = true;
+  }
 }
 
 async function saveRec() {
-  if (!recBlob) return;
+  if (recIsOn || recStarting || recFinalizing) {
+    return showToast('Detén la grabación y espera a que el audio termine de procesarse.', '⚠️');
+  }
+  if (!recBlob || !recBlob.size) return showToast('No hay un audio válido para guardar.', '⚠️');
   if (recBlob.size >= 30 * 1024 * 1024) return showToast('La grabación supera el límite de 30 MB.', '⚠️');
 
   const title = document.getElementById('rec-title').value.trim() || 'Audio_Manual_' + Date.now();
@@ -6026,6 +6320,10 @@ async function saveRec() {
     document.getElementById('rec-time').textContent = '00:00';
     recBlob = null;
     recDur = '';
+    recSec = 0;
+    recElapsedMs = 0;
+    recSegmentStartedAt = 0;
+    clearRecTimer();
     saveButton.textContent = 'Guardar audio';
     setRecUI('idle');
     showToast('Audio y datos sincronizados en Firebase.', '✅');
