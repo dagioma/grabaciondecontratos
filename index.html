@@ -1112,6 +1112,10 @@ img { max-width:100%; }
 }
 .history-record-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .history-record-actions .btn-dl-mini { min-height: 31px; }
+.history-audio-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; min-width: 0; }
+.history-audio-player { display: block; width: min(260px, 100%); max-width: 100%; height: 36px; }
+.history-download-btn { min-height: 34px; background: var(--dl-mini-bg); color: var(--dl-mini-text); border-color: var(--dl-mini-border); }
+.history-download-btn:disabled { opacity: .6; cursor: wait; }
 .history-audio-link { min-height: 34px; }
 .history-empty {
   width: 100%;
@@ -7456,6 +7460,116 @@ function getAudiosDelMes() {
   return histAll.filter(h => h.fecha && h.fecha.split(' ')[0].split('/')[1] === currMonthStr);
 }
 
+// Descarga un audio de Firebase Storage sin obligar al usuario a usar clic derecho.
+// No consulta ni modifica Firestore: solo comprueba/ajusta los metadatos del archivo en Storage.
+const historyDownloadInProgress = new Set();
+const historyDownloadMetadataReady = new Set();
+
+function getHistoryAudioStorageRef(record) {
+  if (!record || !storage) return null;
+
+  const storedPath = String(record.audioPath || '').trim();
+  if (storedPath) {
+    try {
+      return /^gs:\/\//i.test(storedPath) ? storage.refFromURL(storedPath) : storage.ref(storedPath);
+    } catch (_) {}
+  }
+
+  const rawUrl = String(record.audioUrl || '').trim();
+  if (!rawUrl || !rawUrl.includes('firebasestorage.googleapis.com')) return null;
+
+  try {
+    const parsedUrl = new URL(rawUrl);
+    const objectMarker = '/o/';
+    const objectIndex = parsedUrl.pathname.indexOf(objectMarker);
+    if (objectIndex < 0) return null;
+    const objectPath = decodeURIComponent(parsedUrl.pathname.slice(objectIndex + objectMarker.length));
+    return storage.ref(objectPath);
+  } catch (error) {
+    console.warn('No se pudo identificar la ruta del audio en Storage:', error);
+    return null;
+  }
+}
+
+function triggerHistoryAudioDownload(url, fileName) {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.rel = 'noopener';
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+async function downloadHistoryAudio(recordId, button) {
+  const record = histAll.find(item => item.id === recordId);
+  if (!record || !record.audioUrl) {
+    showToast('No se encontró el archivo de audio para descargar.', '⚠️');
+    return;
+  }
+  if (historyDownloadInProgress.has(recordId)) return;
+
+  historyDownloadInProgress.add(recordId);
+  const originalButtonText = button ? button.textContent : '';
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'Preparando descarga…';
+  }
+
+  const safeBaseName = String(record.nombre || 'Audio_Interconexiones360')
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .replace(/\s+/g, '_')
+    .replace(/\.webm$/i, '')
+    .slice(0, 120) || 'Audio_Interconexiones360';
+  const fileName = `${safeBaseName}.webm`;
+
+  try {
+    const fileRef = getHistoryAudioStorageRef(record);
+    let downloadUrl = record.audioUrl;
+
+    if (fileRef) {
+      // Content-Disposition: attachment hace que el navegador descargue el archivo
+      // al abrir la URL, en vez de mostrar únicamente el reproductor del navegador.
+      const expectedDisposition = `attachment; filename="${fileName}"`;
+      // Solo consulta los metadatos una vez por audio durante esta sesión.
+      // Las siguientes descargas reutilizan el resultado y no repiten esa operación.
+      if (!historyDownloadMetadataReady.has(recordId)) {
+        const metadata = await fileRef.getMetadata();
+        if (String(metadata.contentDisposition || '') !== expectedDisposition) {
+          await fileRef.updateMetadata({ contentDisposition: expectedDisposition });
+        }
+        historyDownloadMetadataReady.add(recordId);
+      }
+      downloadUrl = await fileRef.getDownloadURL();
+    } else {
+      // Para enlaces antiguos que no permiten recuperar la referencia de Storage,
+      // intenta obtener un Blob y descargarlo localmente si el bucket permite CORS.
+      const response = await fetch(record.audioUrl, { mode: 'cors' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const audioBlob = await response.blob();
+      if (!audioBlob.size) throw new Error('El archivo de audio está vacío.');
+      const blobUrl = URL.createObjectURL(audioBlob);
+      triggerHistoryAudioDownload(blobUrl, fileName);
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      showToast('Descarga iniciada.', '⬇️');
+      return;
+    }
+
+    triggerHistoryAudioDownload(downloadUrl, fileName);
+    showToast('Descarga iniciada.', '⬇️');
+  } catch (error) {
+    console.error('No se pudo descargar el audio:', error);
+    showToast('No se pudo descargar. Revisa los permisos de Firebase Storage.', '❌');
+  } finally {
+    historyDownloadInProgress.delete(recordId);
+    if (button) {
+      button.disabled = false;
+      button.textContent = originalButtonText || '⬇ Descargar audio';
+    }
+  }
+}
+
 function renderAuditoria(arr) {
   const list = document.getElementById('hist-list');
   const count = document.getElementById('hist-count');
@@ -7553,14 +7667,24 @@ function renderAuditoria(arr) {
       const footer = document.createElement('div');
       footer.className = 'history-record-footer';
       const audioArea = document.createElement('div');
+      audioArea.className = 'history-audio-actions';
       if (h.audioUrl) {
-        const link = document.createElement('a');
-        link.href = h.audioUrl;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.className = 'btn-dl-mini history-audio-link';
-        link.textContent = '⬇ Abrir audio';
-        audioArea.appendChild(link);
+        // Reproductor integrado para escuchar sin abandonar Audios del Mes.
+        const player = document.createElement('audio');
+        player.className = 'history-audio-player';
+        player.controls = true;
+        player.preload = 'none';
+        player.src = h.audioUrl;
+        player.setAttribute('aria-label', `Reproducir audio: ${h.nombre || 'sin referencia'}`);
+
+        // Descarga explícita: no depende del menú de tres puntos del navegador.
+        const downloadBtn = document.createElement('button');
+        downloadBtn.type = 'button';
+        downloadBtn.className = 'btn-dl-mini history-download-btn';
+        downloadBtn.textContent = '⬇ Descargar audio';
+        downloadBtn.title = 'Descargar este audio';
+        downloadBtn.addEventListener('click', () => downloadHistoryAudio(h.id, downloadBtn));
+        audioArea.append(player, downloadBtn);
       } else {
         const noAudio = document.createElement('span');
         noAudio.textContent = 'Audio no disponible';
