@@ -1689,6 +1689,17 @@ body { background:var(--bg); color:var(--text); }
 #v-recorder .rec-feedback[data-state="warning"] { background:rgba(230,169,71,.10); border-color:rgba(230,169,71,.38); color:var(--warning); }
 #v-recorder .rec-feedback[data-state="error"] { background:rgba(239,100,100,.10); border-color:rgba(239,100,100,.38); color:var(--danger); }
 #v-recorder .rec-feedback[data-state="info"] { background:var(--tag-blue-bg); border-color:var(--tag-blue-border); color:var(--tag-blue-text); }
+#v-recorder .rec-duplicate-alert {
+  display:none; width:100%; margin-top:8px; padding:10px 12px; border:1px solid var(--border2);
+  border-radius:10px; background:var(--surface-alt); color:var(--text); font-size:11px;
+  font-weight:700; line-height:1.55; white-space:pre-line; overflow-wrap:anywhere;
+}
+#v-recorder .rec-duplicate-alert:not(:empty) { display:block; }
+#v-recorder .rec-duplicate-alert[data-state="warning"] { background:rgba(230,169,71,.10); border-color:rgba(230,169,71,.42); color:#8b5a12; }
+#v-recorder .rec-duplicate-alert[data-state="success"] { background:rgba(35,139,88,.08); border-color:rgba(35,139,88,.30); color:#237a50; }
+#v-recorder .rec-duplicate-alert[data-state="info"] { background:var(--tag-blue-bg); border-color:var(--tag-blue-border); color:var(--tag-blue-text); }
+#v-recorder .rec-controls, #v-recorder #rec-action-row { position:relative; z-index:2; }
+#v-recorder .ctrl-btn, #v-recorder #btn-rec-save, #v-recorder #btn-rec-cancel { touch-action:manipulation; }
 
 /* Toque de temporada estático: sin partículas, procesos ni consumo de Firestore */
 .holiday-pill { display:inline-flex; align-items:center; gap:6px; margin-top:10px; padding:5px 9px; border:1px solid rgba(183,145,75,.32); border-radius:999px; background:rgba(183,145,75,.08); color:#d5bc83; font-size:9px; font-weight:850; letter-spacing:.06em; }
@@ -3150,7 +3161,8 @@ body, #app, .main, .content, .view { background-color:var(--bg); color:var(--tex
               <div class="rec-meta-grid">
                 <div>
                   <label class="field-label" for="rec-phone">Número llamado (opcional)</label>
-                  <input type="tel" id="rec-phone" class="inp" placeholder="Ej: +51 987 654 321" maxlength="30" autocomplete="tel">
+                  <input type="tel" id="rec-phone" class="inp" placeholder="Ej: +51 987 654 321" maxlength="30" autocomplete="tel" oninput="checkRecPhoneDuplicates()">
+                  <div id="rec-duplicate-alert" class="rec-duplicate-alert" role="status" aria-live="polite" aria-atomic="true"></div>
                 </div>
                 <div>
                   <label class="field-label" for="rec-call-type">Tipo de llamada</label>
@@ -5937,6 +5949,8 @@ function toggleVoiceCallMute() {
 window.addEventListener('beforeunload', () => {
   stopMainListeners();
   try { if (recTimer !== null) clearInterval(recTimer); } catch (_) {}
+  clearRecStartTimeout();
+  clearRecStopFallback();
   recTimer = null;
   try { if (recMR && recMR.state !== 'inactive') recMR.stop(); } catch (_) {}
   try { if (recStream) recStream.getTracks().forEach(track => track.stop()); } catch (_) {}
@@ -5978,6 +5992,22 @@ let recSessionId = 0;
 let recFinalizedSessionId = 0;
 let recDiscardSessionId = 0;
 let recSaving = false;
+let recStartTimeout = null;
+let recStopFallbackTimer = null;
+
+function clearRecStartTimeout() {
+  if (recStartTimeout !== null) {
+    clearTimeout(recStartTimeout);
+    recStartTimeout = null;
+  }
+}
+
+function clearRecStopFallback() {
+  if (recStopFallbackTimer !== null) {
+    clearTimeout(recStopFallbackTimer);
+    recStopFallbackTimer = null;
+  }
+}
 
 // Mantiene un único temporizador y calcula el tiempo real transcurrido.
 // Así no se acumulan intervalos duplicados al pausar/reanudar rápidamente.
@@ -6039,6 +6069,7 @@ function setRecFeedback(message = '', state = 'info') {
 
 function completeRecSession(sessionId, recorder, chunks) {
   if (sessionId !== recSessionId || recFinalizedSessionId === sessionId) return;
+  clearRecStopFallback();
   const stoppedUnexpectedly = recIsOn && !recStopRequested;
   recFinalizedSessionId = sessionId;
   finishRecTimer();
@@ -6111,6 +6142,52 @@ function resetRecDraftFields() {
     const input = document.getElementById(id);
     if (input) input.value = '';
   });
+  checkRecPhoneDuplicates();
+}
+
+// Normaliza el teléfono para comparar 987654321 con +51 987 654 321.
+function normalizeRecPhone(value) {
+  let digits = String(value || '').replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('51')) digits = digits.slice(2);
+  return digits;
+}
+
+// Busca coincidencias en histAll (IndexedDB / memoria). Esta función NO consulta Firestore.
+function checkRecPhoneDuplicates() {
+  const phoneEl = document.getElementById('rec-phone');
+  const alertEl = document.getElementById('rec-duplicate-alert');
+  if (!phoneEl || !alertEl) return;
+
+  const phone = normalizeRecPhone(phoneEl.value);
+  alertEl.textContent = '';
+  alertEl.removeAttribute('data-state');
+  if (phone.length < 9 || phone.length > 15) return;
+
+  if (!crmAudioCacheLoaded) {
+    alertEl.dataset.state = 'info';
+    alertEl.textContent = '⏳ La base histórica todavía se está sincronizando. Espera un momento para comprobar duplicados.';
+    return;
+  }
+
+  const matches = (Array.isArray(histAll) ? histAll : []).filter(record => {
+    return normalizeRecPhone(record && record.numeroLlamado) === phone;
+  });
+
+  if (!matches.length) {
+    alertEl.dataset.state = 'success';
+    alertEl.textContent = '✓ No aparece en los contratos con audio guardados en el historial local.';
+    return;
+  }
+
+  const lines = matches.slice(0, 3).map((record, index) => {
+    const reference = String(record.nombre || 'Sin referencia').trim();
+    const date = String(record.fecha || 'Fecha no disponible').trim();
+    const agent = String(record.agente || 'Asesor no identificado').trim();
+    return `${index + 1}. ${reference} · ${date} · ${agent}`;
+  });
+  const more = matches.length > 3 ? `\nY ${matches.length - 3} coincidencia(s) más.` : '';
+  alertEl.dataset.state = 'warning';
+  alertEl.textContent = `⚠️ Posible duplicidad: este celular ya figura en ${matches.length} registro(s) anterior(es).\n${lines.join('\n')}${more}\nPuedes continuar si corresponde; el aviso no bloquea la grabación.`;
 }
 
 // Descarta la toma actual sin subirla a Firebase ni dejarla disponible para guardar.
@@ -6186,9 +6263,26 @@ async function startRec() {
       throw new Error('Este navegador no es compatible con la grabación de audio.');
     }
 
-    stream = await navigator.mediaDevices.getUserMedia({
+    const mediaRequest = navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     });
+    // Si el navegador entrega el permiso después del tiempo límite o de un nuevo intento,
+    // liberamos esa pista tardía para que no quede un micrófono abierto en segundo plano.
+    mediaRequest.then(lateStream => {
+      if (sessionId !== recSessionId || !recStarting) {
+        lateStream.getTracks().forEach(track => { try { track.stop(); } catch (_) {} });
+      }
+    }).catch(() => {});
+
+    stream = await Promise.race([
+      mediaRequest,
+      new Promise((_, reject) => {
+        recStartTimeout = setTimeout(() => {
+          reject(new Error('La solicitud del micrófono tardó demasiado. Comprueba el permiso del navegador y vuelve a intentarlo.'));
+        }, 25000);
+      })
+    ]);
+    clearRecStartTimeout();
 
     const audioTracks = stream.getAudioTracks();
     if (!audioTracks.length || audioTracks.every(track => track.readyState !== 'live')) {
@@ -6196,6 +6290,7 @@ async function startRec() {
     }
 
     recorder = new MediaRecorder(stream);
+    clearRecStopFallback();
     recMR = recorder;
     recChunks = chunks;
     recStream = stream;
@@ -6250,6 +6345,7 @@ async function startRec() {
     });
   } catch (error) {
     console.error('Error iniciando micrófono:', error);
+    clearRecStartTimeout();
     clearRecTimer();
     recIsOn = false;
     recPaused = false;
@@ -6299,20 +6395,8 @@ function stopRec(reason = 'manual', expectedRecorder = null) {
   if (!recorder || !recIsOn || recFinalizing) return;
   if (expectedRecorder && expectedRecorder !== recorder) return;
 
-  // Primero solicitamos el cierre al MediaRecorder. Su evento onstop procesa
-  // el último bloque de audio y luego completeRecSession libera el micrófono.
-  try {
-    if (recorder.state !== 'inactive') recorder.stop();
-    // Si ya está inactivo, el evento onstop puede estar pendiente en la cola;
-    // no finalizamos aquí para no adelantarnos al último dataavailable.
-  } catch (error) {
-    console.error('No se pudo detener MediaRecorder:', error);
-    if (recorder.state !== 'inactive') {
-      setRecFeedback('No se pudo detener la grabación. Inténtalo nuevamente.', 'error');
-      return;
-    }
-  }
-
+  const sessionId = recSessionId;
+  // Cambiamos el estado antes de stop() para evitar una carrera con onstop.
   recFinalizing = true;
   recStopRequested = true;
   finishRecTimer();
@@ -6320,7 +6404,33 @@ function stopRec(reason = 'manual', expectedRecorder = null) {
   recPaused = false;
   setRecUI('processing');
 
-  // Cierra la supervisión del micrófono. La pista local se libera en onstop.
+  try {
+    if (recorder.state !== 'inactive') recorder.stop();
+  } catch (error) {
+    console.error('No se pudo detener MediaRecorder:', error);
+    if (recorder.state !== 'inactive') {
+      // Si el navegador rechazó stop(), permitimos volver a controlar la toma.
+      recFinalizing = false;
+      recStopRequested = false;
+      recIsOn = recorder.state === 'recording' || recorder.state === 'paused';
+      recPaused = recorder.state === 'paused';
+      if (recIsOn && !recPaused) startRecTimerSegment();
+      setRecUI(recPaused ? 'paused' : (recIsOn ? 'recording' : 'idle'));
+      setRecFeedback('No se pudo detener la grabación. Inténtalo nuevamente.', 'error');
+      return;
+    }
+  }
+
+  // Respaldo: algunos navegadores/dispositivos pueden no entregar onstop.
+  // Evita que la grabadora quede bloqueada indefinidamente en FINALIZANDO.
+  clearRecStopFallback();
+  recStopFallbackTimer = setTimeout(() => {
+    if (sessionId !== recSessionId || !recFinalizing || recMR !== recorder) return;
+    console.warn('MediaRecorder no emitió onstop a tiempo; se recupera la sesión.');
+    completeRecSession(sessionId, recorder, recChunks || []);
+  }, 5000);
+
+  // Cierra la supervisión del micrófono. La pista local se libera en onstop o en el respaldo.
   stopAgentMicMonitoring().catch(error => {
     console.warn('No se pudo cerrar el monitoreo del micrófono:', error);
   });
@@ -6337,6 +6447,10 @@ function setRecUI(state) {
   if (!status || !wave || !start || !pause || !stop) return;
 
   if (cancel) cancel.disabled = recSaving || !['recording', 'paused', 'ready'].includes(state);
+  if (pause) {
+    pause.title = state === 'paused' ? 'Reanudar' : 'Pausar';
+    pause.setAttribute('aria-label', pause.title);
+  }
   wave.classList.toggle('active', state === 'recording');
   if (state === 'recording') {
     status.textContent = 'GRABANDO';
@@ -6463,7 +6577,8 @@ async function saveRec() {
     });
     const url = await storageSnapshot.ref.getDownloadURL();
 
-    await db.collection('historial_llamadas').add({
+    const savedAt = Date.now();
+    const savedRecord = {
       fecha: getDateStr(),
       nombre: title,
       duracion: recDur,
@@ -6473,9 +6588,14 @@ async function saveRec() {
       tipoDocumento: tipoDocumento,
       numeroDocumento: numeroDocumento,
       audioUrl: url,
-      audioPath: audioStoragePath,
+      audioPath: audioStoragePath
+    };
+    const savedDocRef = await db.collection('historial_llamadas').add({
+      ...savedRecord,
       timestamp: firebase.firestore.FieldValue.serverTimestamp()
     });
+    // Actualiza la caché local sin una segunda consulta ni escritura en Firestore.
+    crmMergeAudioRecords([{ ...savedRecord, id: savedDocRef.id, timestamp: savedAt }]);
 
     resetRecDraftFields();
     const timerEl = document.getElementById('rec-time');
@@ -6776,6 +6896,8 @@ function crmRefreshAudioViews() {
   if (document.getElementById('v-history')?.classList.contains('active')) filterHist();
   if (document.getElementById('v-agents')?.classList.contains('active')) renderDashboardCharts();
   updateMyProfileStats();
+  // Actualiza el aviso de duplicidad usando únicamente la caché local.
+  if (typeof checkRecPhoneDuplicates === 'function') checkRecPhoneDuplicates();
 }
 
 function crmMergeAudioRecords(records, persist = true) {
