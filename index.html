@@ -350,6 +350,11 @@ body.light-mode input[type="date"]::-webkit-calendar-picker-indicator { filter: 
 .ctrl-btn.rec-btn:hover:not(:disabled) { background: var(--danger); color: #fff; }
 
 .input-grid-wsp { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.wsp-date-wrap { position:relative; display:flex; align-items:center; }
+.wsp-date-input { min-height:46px; padding:11px 42px 11px 13px !important; cursor:pointer; color-scheme:light; border:1px solid var(--border2) !important; border-radius:10px !important; background:var(--surface-alt) !important; }
+.wsp-date-input::-webkit-calendar-picker-indicator { position:absolute; right:12px; width:22px; height:22px; cursor:pointer; opacity:.9; }
+.wsp-date-icon { position:absolute; right:39px; z-index:1; pointer-events:none; font-size:16px; }
+
 .rec-meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 560px) { .rec-meta-grid { grid-template-columns: 1fr; } }
 
@@ -2861,6 +2866,10 @@ body, #app, .main, .content, .view { background-color:var(--bg); color:var(--tex
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M19 11a7 7 0 01-14 0m7 7v4m-4 0h8m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>
         <span>Grabadora</span>
       </div>
+      <div class="nav-item" id="nav-wsp" onclick="goto('wsp',this)">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M20.5 11.5a8.5 8.5 0 01-12.6 7.4L3 20l1.2-4.5A8.5 8.5 0 1120.5 11.5z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M8.5 8.5c.4 2.4 2.6 4.6 5 5l1.2-1.2 2 .9c-.2 1.1-1.1 1.8-2.2 1.8-3.6-.2-7.2-3.8-7.4-7.4 0-1.1.7-2 1.8-2.2l.9 2-1.3 1.1z"/></svg>
+        <span>Confirmación WOW</span>
+      </div>
       <div class="nav-item" id="nav-history" onclick="goto('history',this)">
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
         <span>Audios del Mes</span>
@@ -3176,29 +3185,35 @@ body, #app, .main, .content, .view { background-color:var(--bg); color:var(--tex
         </div>
       </div>
 
-      <!-- VISTA: MENSAJE WSP POST-GRABACIÓN -->
+      <!-- VISTA: CONFIRMACIÓN DE CONTRATACIÓN WOW -->
       <div class="view" id="v-wsp">
-        <div class="card" style="max-width: 750px; margin: 0 auto;">
-          <div class="card-head" style="text-align:center;">Generador Mensaje de WhatsApp (Post-Grabación)</div>
+        <div class="card" style="max-width: 780px; margin: 0 auto;">
+          <div class="card-head" style="text-align:center;">💬 Confirmación de contratación WOW</div>
           <div class="card-body">
-            
+            <p style="font-size:13px;color:var(--muted);line-height:1.55;margin-bottom:16px;">
+              Completa los datos después de grabar el contrato. El mensaje se personalizará con el asesor conectado, el plan y la programación de instalación. No se guarda información en Firebase desde esta herramienta.
+            </p>
             <div class="input-grid-wsp">
               <div>
-                <label class="field-label">Nombre del Cliente</label>
-                <input type="text" id="wsp-cliente" class="inp" placeholder="Ej. Juan Pérez">
+                <label class="field-label" for="wsp-cliente">Nombre completo del cliente *</label>
+                <input type="text" id="wsp-cliente" class="inp" placeholder="Ej. Nancy Yanet Montalvo Mendoza" autocomplete="name" required>
               </div>
               <div>
-                <label class="field-label">Nombre del Asesor</label>
-                <input type="text" id="wsp-asesor" class="inp" placeholder="Ej. Carlos">
+                <label class="field-label" for="wsp-asesor">Asesor</label>
+                <input type="text" id="wsp-asesor" class="inp" placeholder="Se toma del usuario conectado">
               </div>
               <div>
-                <label class="field-label">Fecha de Instalación</label>
-                <input type="date" id="wsp-fecha" class="inp">
+                <label class="field-label" for="wsp-fecha">Fecha de instalación *</label>
+                <div class="wsp-date-wrap">
+                  <span class="wsp-date-icon" aria-hidden="true">📅</span>
+                  <input type="date" id="wsp-fecha" class="inp wsp-date-input" required aria-label="Seleccionar fecha de instalación" onclick="if(this.showPicker)this.showPicker()">
+                </div>
+                <div style="font-size:11px;color:var(--muted2);margin-top:5px;">Selecciona el día directamente en el calendario.</div>
               </div>
               <div>
-                <label class="field-label">Rango de Hora</label>
-                <select id="wsp-hora" class="inp">
-                  <option value="" disabled selected>Selecciona un horario</option>
+                <label class="field-label" for="wsp-hora">Rango de hora *</label>
+                <select id="wsp-hora" class="inp" required>
+                  <option value="" selected disabled>Selecciona un horario</option>
                   <option value="8:00 AM a 10:00 AM">8:00 AM a 10:00 AM</option>
                   <option value="10:00 AM a 12:00 PM">10:00 AM a 12:00 PM</option>
                   <option value="12:00 PM a 2:00 PM">12:00 PM a 2:00 PM</option>
@@ -3207,50 +3222,42 @@ body, #app, .main, .content, .view { background-color:var(--bg); color:var(--tex
                 </select>
               </div>
               <div>
-                <label class="field-label">Número de Celular</label>
-                <input type="text" id="wsp-celular" class="inp" placeholder="Ej. 999 999 999">
+                <label class="field-label" for="wsp-celular">Número de cliente (WhatsApp y contacto) *</label>
+                <input type="tel" id="wsp-celular" class="inp" placeholder="Ej. 999 999 999" autocomplete="tel" inputmode="tel" required>
+                <div style="font-size:11px;color:var(--muted2);margin-top:5px;">Se utilizará para abrir el chat de WhatsApp y como número de contacto de la instalación.</div>
               </div>
             </div>
-
-            <div style="margin-bottom:12px;">
-              <label class="field-label">Correo Registrado (Llegarán credenciales o recibos)</label>
-              <input type="email" id="wsp-correo" class="inp" placeholder="correo@ejemplo.com">
+            <div style="margin:12px 0;">
+              <label class="field-label" for="wsp-correo">Correo registrado *</label>
+              <input type="email" id="wsp-correo" class="inp" placeholder="correo@ejemplo.com" autocomplete="email" required>
+              <div style="font-size:11px;color:var(--muted2);margin-top:5px;">Se incluirá para el envío de credenciales DGO o recibos, según el plan.</div>
             </div>
-
-            <div style="margin-bottom:20px;">
-              <label class="field-label">Plan WOW Seleccionado</label>
-              <select id="wsp-plan" class="inp" style="margin-bottom: 12px;">
-                <option value="300_solo">300 Mbps (Promo 500 Mbps) Solo Internet - S/ 74.90</option>
-                <option value="300_dgo" selected>300 Mbps (Promo 500 Mbps) + DGO TV - S/ 79.90</option>
-                <option value="500_dgo">500 Mbps (Promo 1000 Mbps) + DGO TV - S/ 84.90</option>
-                <option value="1000_l1max">1000 Mbps + DGO TV + L1 MAX - S/ 94.90</option>
-                <option value="1000_fam">1000 Mbps + DGO FAMILIA + L1 MAX + Prime - S/ 99.90</option>
-                <option value="1000_full">1000 Mbps + DGO FULL + L1 MAX + Prime - S/ 148.90</option>
+            <div style="margin:18px 0 20px;">
+              <label class="field-label" for="wsp-plan">Plan WOW contratado *</label>
+              <select id="wsp-plan" class="inp" style="margin-bottom:12px;" required>
+                <option value="300_solo">300 Mbps (500 Mbps promocionales por 6 meses) · Solo Internet · S/ 74.90</option>
+                <option value="300_dgo">300 Mbps (500 Mbps promocionales por 6 meses) + DGO TV · S/ 79.90</option>
+                <option value="500_dgo" selected>500 Mbps (1000 Mbps promocionales por 12 meses) + DGO TV · S/ 84.90</option>
+                <option value="1000_l1max">1000 Mbps + DGO TV (+34 canales) + L1 MAX · S/ 94.90</option>
+                <option value="1000_fam">1000 Mbps + DGO Familia (+35 canales) + L1 MAX + DSPORTS + Prime Video · S/ 99.90</option>
+                <option value="1000_full">1000 Mbps + DGO Full (+110 canales) + L1 MAX + DSPORTS + Prime Video · S/ 148.90</option>
               </select>
-
-              <div style="display:flex; align-items:center; gap:10px; padding: 12px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 8px;">
-                <input type="checkbox" id="wsp-duo" style="width:18px; height:18px; cursor:pointer; accent-color: var(--p);">
-                <label for="wsp-duo" class="field-label" style="margin:0; cursor:pointer; font-size: 13px; color: var(--text);">
-                  Agregar Dúo Telefonía Fija (+ S/ 10 = 1000 minutos a nivel nacional)
-                </label>
+              <div style="display:flex;align-items:center;gap:10px;padding:12px;background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;">
+                <input type="checkbox" id="wsp-duo" style="width:18px;height:18px;cursor:pointer;accent-color:var(--p);">
+                <label for="wsp-duo" class="field-label" style="margin:0;cursor:pointer;font-size:13px;color:var(--text);">Agregar Plan Dúo: Telefonía fija (+ S/ 10 · 1000 minutos a nivel nacional)</label>
               </div>
             </div>
-
-            <button class="btn" style="background:var(--p2);" onclick="generarMensajeWsp()">Visualizar Mensaje Abajo</button>
-
-            <div style="margin-top:24px; border-top: 1px solid var(--border); padding-top:20px;">
-              <label class="field-label">Vista Previa del Mensaje</label>
-              <textarea id="wsp-resultado" class="inp" style="min-height: 280px; resize: none; line-height: 1.5; background: var(--surface-alt);" readonly placeholder="El mensaje generado aparecerá aquí..."></textarea>
-              
-              <div style="display:flex; justify-content:flex-end; flex-wrap:wrap; gap: 10px; margin-top:16px;">
-                <button class="btn sm danger" onclick="limpiarWsp()" style="margin-right:auto; flex-grow: 1;" title="Limpiar los campos ingresados">🧹 Limpiar</button>
-                <button class="btn sm ghost" onclick="copiarWsp()" style="flex-grow: 1;">📋 Copiar</button>
-                <button class="btn sm success" onclick="enviarWspDirecto()" style="display:flex; align-items:center; justify-content:center; gap:6px; flex-grow: 2;">
-                  Enviar a WhatsApp
-                </button>
+            <button class="btn" type="button" style="background:var(--p2);" onclick="generarMensajeWsp()">✨ Generar confirmación</button>
+            <div style="margin-top:24px;border-top:1px solid var(--border);padding-top:20px;">
+              <label class="field-label" for="wsp-resultado">Vista previa del mensaje</label>
+              <textarea id="wsp-resultado" class="inp" style="min-height:300px;resize:vertical;line-height:1.55;background:var(--surface-alt);" readonly placeholder="Completa los datos y genera el mensaje..."></textarea>
+              <div style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:16px;">
+                <button class="btn sm danger" type="button" onclick="limpiarWsp()" style="margin-right:auto;flex-grow:1;">🧹 Limpiar</button>
+                <button class="btn sm ghost" type="button" onclick="copiarWsp()" style="flex-grow:1;">📋 Copiar</button>
+                <button class="btn sm success" type="button" onclick="enviarWspDirecto()" style="flex-grow:2;">💬 Abrir WhatsApp</button>
               </div>
+              <p style="font-size:11px;color:var(--muted2);line-height:1.5;margin-top:12px;">WhatsApp se abrirá con el texto preparado en el chat del cliente. Por seguridad, el asesor debe revisar y pulsar Enviar.</p>
             </div>
-            
           </div>
         </div>
       </div>
@@ -5008,7 +5015,7 @@ function showToast(msg, icon='') {
 function goto(viewId, element) {
   if (viewId === 'dashboard') viewId = 'agents'; // Compatibilidad con comandos antiguos del administrador.
   if (viewId === 'admin' && !isAdminUser()) viewId = 'agents';
-  const allowedViews = new Set(['agents', 'profile', 'chat', 'recorder', 'history', 'admin']);
+  const allowedViews = new Set(['agents', 'profile', 'chat', 'recorder', 'history', 'wsp', 'admin']);
   if (!allowedViews.has(viewId)) viewId = 'agents';
   document.querySelectorAll('.view').forEach(view => view.classList.remove('active'));
   const target = document.getElementById('v-' + viewId);
@@ -5024,6 +5031,7 @@ function goto(viewId, element) {
     chat: { t:'Chat General', s:'Comunicación para todo el equipo' },
     recorder: { t:'Grabadora', s:'Registro de llamadas y contratos de voz' },
     history: { t:'Audios del Mes', s:'Grabaciones y datos de llamadas del mes actual' },
+    wsp: { t:'Confirmación de contratación WOW', s:'Genera el resumen personalizado y ábrelo en WhatsApp' },
     admin: { t:'Administración', s:'Usuarios, supervisión y gestión de grabaciones' }
   };
   const titleEl = document.getElementById('page-title');
@@ -5031,6 +5039,10 @@ function goto(viewId, element) {
   if (titles[viewId]) {
     if (titleEl) titleEl.textContent = titles[viewId].t;
     if (subEl) subEl.textContent = titles[viewId].s;
+  }
+  if (viewId === 'wsp') {
+    const asesorInput = document.getElementById('wsp-asesor');
+    if (asesorInput && !asesorInput.value.trim() && CUP && CUP.name) asesorInput.value = CUP.name;
   }
   if (viewId === 'agents') {
     renderDashboardCharts();
@@ -6498,81 +6510,95 @@ async function saveRec() {
 // F. GENERADOR Y ENVÍO DE WSP 
 // ==========================================
 const planesWowData = {
-  "300_solo": { base: "300 Mbps", promo: "500 Mbps", tiempoPromoVel: "6 meses", precioPromo: 74.90, precioRegular: 84.90, incluyeDGO: false, beneficios: "" },
-  "300_dgo": { base: "300 Mbps", promo: "500 Mbps", tiempoPromoVel: "6 meses", precioPromo: 79.90, precioRegular: 84.90, incluyeDGO: true, beneficios: "DGO TV (Incl. +30 canales)" },
-  "500_dgo": { base: "500 Mbps", promo: "1000 Mbps", tiempoPromoVel: "12 meses", precioPromo: 84.90, precioRegular: 89.90, incluyeDGO: true, beneficios: "DGO TV (Incl. +30 canales)" },
-  "1000_l1max": { base: "1000 Mbps", promo: "1000 Mbps", tiempoPromoVel: "", precioPromo: 94.90, precioRegular: 104.90, incluyeDGO: true, beneficios: "DGO TV (Incl. +32 canales) + L1 MAX" },
-  "1000_fam": { base: "1000 Mbps", promo: "1000 Mbps", tiempoPromoVel: "", precioPromo: 99.90, precioRegular: 104.90, incluyeDGO: true, beneficios: "DGO Familia (Incl. +33 canales) + L1 MAX + DSPORTS + Prime Video" },
-  "1000_full": { base: "1000 Mbps", promo: "1000 Mbps", tiempoPromoVel: "", precioPromo: 148.90, precioRegular: 158.90, incluyeDGO: true, beneficios: "DGO Full (Incl. +100 canales) + L1 MAX + DSPORTS + Prime Video" }
+  // Planes y tarifas transcritos de la plantilla WOW compartida.
+  // El plan solo Internet se conserva como opción independiente sin DGO.
+  "300_solo": { base: "300 Mbps", promo: "500 Mbps", tiempoPromoVel: "6 meses", precioPromo: 74.90, precioRegular: 84.90, mesesPrecioPromo: 6, incluyeDGO: false, beneficios: "" },
+  "300_dgo": { base: "300 Mbps", promo: "500 Mbps", tiempoPromoVel: "6 meses", precioPromo: 79.90, precioRegular: 84.90, mesesPrecioPromo: 6, incluyeDGO: true, beneficios: "DGO TV (Incl. +32 canales)" },
+  "500_dgo": { base: "500 Mbps", promo: "1000 Mbps", tiempoPromoVel: "12 meses", precioPromo: 84.90, precioRegular: 89.90, mesesPrecioPromo: 6, incluyeDGO: true, beneficios: "DGO TV (Incl. +32 canales)" },
+  "1000_l1max": { base: "1000 Mbps", promo: "1000 Mbps", tiempoPromoVel: "", precioPromo: 94.90, precioRegular: 104.90, mesesPrecioPromo: 6, incluyeDGO: true, beneficios: "DGO TV (Incl. +34 canales) + L1 MAX" },
+  "1000_fam": { base: "1000 Mbps", promo: "1000 Mbps", tiempoPromoVel: "", precioPromo: 99.90, precioRegular: 104.90, mesesPrecioPromo: 6, incluyeDGO: true, beneficios: "DGO Familia (Incl. +35 canales) + L1 MAX + DSPORTS + Prime Video" },
+  "1000_full": { base: "1000 Mbps", promo: "1000 Mbps", tiempoPromoVel: "", precioPromo: 148.90, precioRegular: 158.90, mesesPrecioPromo: 6, incluyeDGO: true, beneficios: "DGO Full (Incl. +110 canales) + L1 MAX + DSPORTS + Prime Video" }
 };
 
 function generarMensajeWsp() {
-  const cliente = document.getElementById("wsp-cliente").value.trim() || "[Nombre del cliente]";
-  let asesor = document.getElementById("wsp-asesor").value.trim() || (CUP && CUP.name ? CUP.name : "[Nombre del asesor]");
-  
-  const fechaRaw = document.getElementById("wsp-fecha").value;
-  let fechaFormat = "[Fecha]";
-  if (fechaRaw) {
-    const partes = fechaRaw.split('-');
-    const meses = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
-    fechaFormat = `${parseInt(partes[2], 10)} de ${meses[parseInt(partes[1], 10) - 1]}`;
-  }
-
-  const horaVal = document.getElementById("wsp-hora").value || "[Rango de hora]";
-  const fechaHora = `${fechaFormat}, entre las ${horaVal}`;
-  const correo = document.getElementById("wsp-correo").value.trim() || "[correo registrado]";
-  const celular = document.getElementById("wsp-celular").value.trim() || "[número de celular]";
-  
-  const idPlan = document.getElementById("wsp-plan").value;
+  const get = id => document.getElementById(id);
+  const cliente = get("wsp-cliente").value.trim();
+  const asesor = get("wsp-asesor").value.trim() || (CUP && CUP.name ? CUP.name : "");
+  const fechaRaw = get("wsp-fecha").value;
+  const horaVal = get("wsp-hora").value;
+  const celularCliente = get("wsp-celular").value.trim();
+  const correo = get("wsp-correo").value.trim();
+  const idPlan = get("wsp-plan").value;
   const plan = planesWowData[idPlan];
-  const tieneDuo = document.getElementById("wsp-duo").checked;
+  const tieneDuo = get("wsp-duo").checked;
 
-  let precioPromoFinal = tieneDuo ? (parseFloat(plan.precioPromo) + 10).toFixed(2) : parseFloat(plan.precioPromo).toFixed(2);
-  let precioRegularFinal = tieneDuo ? (parseFloat(plan.precioRegular) + 10).toFixed(2) : parseFloat(plan.precioRegular).toFixed(2);
+  if (!cliente || !asesor || !fechaRaw || !horaVal || !celularCliente || !correo || !plan) {
+    showToast("Completa todos los campos obligatorios antes de generar", "⚠️");
+    return;
+  }
+  const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
+  const normalizarTelefono = value => value.replace(/\D/g, "");
+  const numeroCliente = normalizarTelefono(celularCliente);
+  if (!emailValido) return showToast("Ingresa un correo válido", "⚠️");
+  if (numeroCliente.length < 9 || numeroCliente.length > 15) return showToast("Revisa el celular del cliente", "⚠️");
 
-  let promoVelocidadTexto = (plan.base !== plan.promo) 
-    ? `— como bienvenida, disfruta ${plan.promo} sin costo extra durante tus primeros ${plan.tiempoPromoVel}` 
-    : `— disfruta de la máxima velocidad de 1000 Mbps desde el primer día`;
+  const [anio, mes, dia] = fechaRaw.split("-").map(Number);
+  const meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const fechaFormat = `${dia} de ${meses[mes - 1]}`;
+  const fechaHora = `${fechaFormat}, entre las ${horaVal}`;
+  const precioPromoFinal = (Number(plan.precioPromo) + (tieneDuo ? 10 : 0)).toFixed(2);
+  const precioRegularFinal = (Number(plan.precioRegular) + (tieneDuo ? 10 : 0)).toFixed(2);
+  const textoVelocidad = plan.base !== plan.promo
+    ? `— como bienvenida, disfruta ${plan.promo} sin costo extra durante tus primeros ${plan.tiempoPromoVel}`
+    : `— disfruta de 1000 Mbps desde el primer día`;
+  const textoBeneficios = plan.incluyeDGO
+    ? `\n📩 Tu plan incluye ${plan.beneficios} — las credenciales llegarán al correo ${correo}`
+    : `\n📩 Tus recibos y código de cliente llegarán al correo ${correo}`;
+  const textoDuo = tieneDuo ? `\n☎️ También incluye Telefonía Fija Dúo: 1000 minutos a nivel nacional.` : "";
+  const textoPrecio = `S/ ${precioPromoFinal} con pago puntual durante los primeros ${plan.mesesPrecioPromo} meses. Después, tu tarifa regular será S/ ${precioRegularFinal}.`;
 
-  let textoBeneficios = plan.incluyeDGO ? `\n📩 Tu plan incluye ${plan.beneficios} — las credenciales llegarán al correo ${correo}` : `\n📩 Tus recibos y código de cliente llegarán al correo ${correo}`;
-  if (tieneDuo) textoBeneficios += `\n📞 Tu plan incluye Telefonía Fija Dúo (1000 minutos a nivel nacional)`;
+  const mensaje = `Hola ${cliente}! 👋 Soy ${asesor} de WOW Perú - Interconexión 360. Ya quedó registrada tu contratación, aquí tienes el resumen:
 
-  const mensaje = `Hola ${cliente}! 👋 Soy ${asesor} de WOW Perú - Interconexión 360. Ya quedó registrada tu contratación, aquí tienes el resumen: \n\n📶 Plan: ${plan.base} ${promoVelocidadTexto} \n💰 Monto: S/ ${precioPromoFinal} pagando antes del día 3 de cada mes (primeros 6 meses). Después, tu tarifa regular es S/ ${precioRegularFinal} \n📅 Instalación: ${fechaHora} — el horario puede variar un poco según la ruta de nuestros técnicos \n🪪 El titular del servicio debe estar presente con su DNI; si no puede, debe dejar una carta poder para autorizar la instalación ${textoBeneficios}\n📱 Nuestro técnico te llamará al ${celular} para coordinar la visita \n \nCualquier duda, escríbenos por acá. ¡Gracias por elegir WOW! 🙌`;
+📶 Plan: ${plan.base} ${textoVelocidad}
+💰 Monto: ${textoPrecio}
+📅 Instalación: ${fechaHora} — el horario puede variar un poco según la ruta de nuestros técnicos.
+🪪 El titular del servicio debe estar presente con su DNI; si no puede, debe dejar una carta poder para autorizar la instalación.${textoBeneficios}${textoDuo}
+📱 Nos comunicaremos contigo al ${celularCliente} para coordinar la visita.
 
-  document.getElementById("wsp-resultado").value = mensaje;
-  showToast("Vista previa generada", "✅");
+Cualquier duda, escríbenos por acá. ¡Gracias por elegir WOW! 🙌`;
+  get("wsp-resultado").value = mensaje;
+  showToast("Confirmación generada correctamente", "✅");
 }
 
 function copiarWsp() {
   const txt = document.getElementById("wsp-resultado");
-  if(!txt.value) return showToast("Primero debes generar el mensaje", "⚠️");
-  txt.select(); document.execCommand("copy");
-  if(window.getSelection) { window.getSelection().removeAllRanges(); }
-  showToast("Copiado al portapapeles", "📋");
+  if (!txt.value) return showToast("Primero genera el mensaje", "⚠️");
+  txt.focus(); txt.select();
+  const copied = document.execCommand("copy");
+  if (window.getSelection) window.getSelection().removeAllRanges();
+  showToast(copied ? "Mensaje copiado" : "No se pudo copiar; selecciona el texto", copied ? "📋" : "⚠️");
 }
 
 function enviarWspDirecto() {
   const celular = document.getElementById("wsp-celular").value.trim();
   const mensaje = document.getElementById("wsp-resultado").value.trim();
   if (!mensaje) return showToast("Primero genera el mensaje", "⚠️");
-  if (!celular || celular.length < 9) return showToast("Ingresa un número válido", "⚠️");
-  
-  let numLimpio = celular.replace(/\s+/g, '');
-  if (numLimpio.length === 9 && numLimpio.startsWith('9')) numLimpio = "51" + numLimpio;
-  
-  window.open(`https://api.whatsapp.com/send?phone=${numLimpio}&text=${encodeURIComponent(mensaje)}`, '_blank');
-  showToast("Abriendo WhatsApp...", "💬");
+  const digitos = celular.replace(/\D/g, "");
+  let numero = digitos;
+  if (digitos.length === 9 && digitos.startsWith("9")) numero = "51" + digitos;
+  if (numero.length < 9 || numero.length > 15) return showToast("Ingresa un celular válido del cliente", "⚠️");
+  const url = `https://api.whatsapp.com/send?phone=${numero}&text=${encodeURIComponent(mensaje)}`;
+  const opened = window.open(url, "_blank");
+  if (!opened) showToast("Permite las ventanas emergentes para abrir WhatsApp", "⚠️");
 }
 
 function limpiarWsp() {
-  document.getElementById("wsp-cliente").value = "";
-  document.getElementById("wsp-fecha").value = "";
-  document.getElementById("wsp-hora").value = "";
-  document.getElementById("wsp-celular").value = "";
-  document.getElementById("wsp-correo").value = "";
-  document.getElementById("wsp-plan").value = "300_dgo"; 
+  ["wsp-cliente", "wsp-fecha", "wsp-hora", "wsp-celular", "wsp-correo", "wsp-resultado"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
+  document.getElementById("wsp-plan").value = "500_dgo";
   document.getElementById("wsp-duo").checked = false;
-  document.getElementById("wsp-resultado").value = "";
   document.getElementById("wsp-asesor").value = (CUP && CUP.name) ? CUP.name : "";
   showToast("Campos limpiados", "🧹");
 }
